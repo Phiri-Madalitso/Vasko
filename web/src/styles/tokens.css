@@ -1,0 +1,23 @@
+/* Vasko design tokens for the pilot PWA. Same values as app/src/theme/tokens.ts and server site.css
+   (see .claude/skills/vasko-design). No hex values anywhere else in web/. */
+:root {
+  --vasko-navy: #1f2e4a;
+  --vasko-cognac: #8b5e3c;
+  --vasko-krem: #f6f1e8;
+  --vasko-krem-lys: #fffdf8;
+  --vasko-tekst-dempet: #5c6577;
+  --vasko-linje: #e4dccd;
+  --vasko-feil: #9b2c2c;
+
+  --vasko-font-heading: 'Cormorant Garamond', serif;
+  --vasko-font-body: 'Inter', system-ui, sans-serif;
+
+  --vasko-space-xs: 4px;
+  --vasko-space-sm: 8px;
+  --vasko-space-md: 16px;
+  --vasko-space-lg: 24px;
+  --vasko-space-xl: 40px;
+  --vasko-space-xxl: 64px;
+
+  --vasko-radius-md: 8px;
+}

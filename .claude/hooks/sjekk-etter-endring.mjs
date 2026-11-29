@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PostToolUse: raske sjekker på filen som nettopp ble endret.
-// server/: dotnet format --verify-no-changes. app/: tsc --noEmit + ESLint.
+// server/: dotnet format --verify-no-changes. app/: tsc --noEmit + ESLint. web/: tsc -b + oxlint.
 // Markerer også hvilket område som er endret, slik at Stop-hooken vet hvilke tester som skal kjøres.
 // Exit 2 = feilen vises til Claude, som må rette den.
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,15 @@ const file = input.tool_input?.file_path;
 if (!file) process.exit(0);
 
 const rel = relative(root, file).split('\\').join('/');
-const area = rel.startsWith('server/') ? 'server' : rel.startsWith('app/') ? 'app' : null;
+const area = rel.startsWith('server/')
+  ? 'server'
+  : rel.startsWith('app/')
+    ? 'app'
+    : rel.startsWith('web/')
+      ? 'web'
+      : rel.startsWith('supabase/')
+        ? 'supabase'
+        : null;
 if (!area) process.exit(0);
 
 const stateDir = join(root, '.claude', '.state');
@@ -39,6 +47,13 @@ if (area === 'app' && /\.(ts|tsx|js|jsx|json)$/.test(rel)) {
     const lint = run('npx', ['--no-install', 'eslint', '--max-warnings', '0', rel.replace(/^app\//, '')], appDir);
     if (!lint.ok) failures.push(`ESLint feilet:\n${lint.out}`);
   }
+}
+if (area === 'web' && /\.(ts|tsx)$/.test(rel)) {
+  const webDir = join(root, 'web');
+  const tsc = run('npx', ['--no-install', 'tsc', '-b'], webDir);
+  if (!tsc.ok) failures.push(`tsc -b feilet:\n${tsc.out}`);
+  const lint = run('npx', ['--no-install', 'oxlint', '--max-warnings', '0', rel.replace(/^web\//, '')], webDir);
+  if (!lint.ok) failures.push(`oxlint feilet:\n${lint.out}`);
 }
 
 if (failures.length) {

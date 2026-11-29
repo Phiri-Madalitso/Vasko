@@ -7,5 +7,6 @@ Mal: **Status** (Foreslått / Vedtatt / Erstattet av NNNN) · **Kontekst** · **
 | Nr | Tittel | Status |
 |---|---|---|
 | 0001 | Struktur: modulær monolitt organisert etter funksjon | Vedtatt |
-| 0002 | Teknologistack | Vedtatt |
+| 0002 | Teknologistack | Vedtatt (gjelder ikke piloten, se 0004) |
 | 0003 | Kun europeiske leverandører for kundedata | Vedtatt |
+| 0004 | Piloten bygges som PWA på Supabase | Vedtatt |

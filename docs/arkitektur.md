@@ -1,5 +1,7 @@
 # Arkitektur
 
+> **Piloten** bruker en enklere stack: én PWA i `web/` på Supabase (ADR 0004). Resten av dette dokumentet beskriver målbildet etter piloten.
+
 ## Stacken
 | Del | Teknologi |
 |---|---|
