@@ -1,0 +1,50 @@
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { Screen } from '../../components/Screen';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { createOrder } from '../../data/orders';
+import { isDraftComplete } from '../../domain/order';
+import { useOrderDraft } from './orderDraft';
+
+// Oppgave A5 (lasteside): send ordren, og gå videre til "Følg bestillingen" (person B sin skjerm).
+// Lasteteksten skal få en skeleton når A5 bygges.
+export function SubmittingScreen() {
+  const navigate = useNavigate();
+  const { draft, reset } = useOrderDraft();
+  const [failed, setFailed] = useState(false);
+  const [startedComplete] = useState(() => isDraftComplete(draft));
+  const sent = useRef(false);
+
+  useEffect(() => {
+    // React StrictMode runs effects twice in dev; never create the order twice.
+    if (sent.current || !isDraftComplete(draft)) return;
+    sent.current = true;
+    createOrder(draft)
+      .then((id) => {
+        reset();
+        navigate(`/ordre/${id}`, { replace: true });
+      })
+      .catch(() => setFailed(true));
+  }, [draft, navigate, reset]);
+
+  if (!startedComplete) return <Navigate to="/bestill" replace />;
+
+  if (failed) {
+    return (
+      <Screen
+        title="Bestillingen ble ikke sendt"
+        action={<PrimaryButton onClick={() => navigate('/bestill/oppsummering')}>Prøv igjen</PrimaryButton>}
+      >
+        <p className="error" role="alert">
+          Ingen fare, valgene dine er tatt vare på. Prøv igjen om et øyeblikk.
+        </p>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title="Vi tar imot bestillingen">
+      <p className="muted">Et øyeblikk.</p>
+    </Screen>
+  );
+}

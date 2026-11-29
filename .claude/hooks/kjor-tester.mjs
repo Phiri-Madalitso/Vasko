@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stop: kjører dotnet test / Jest én gang når Claude er ferdig, kun for områder som er endret.
+// Stop: kjører dotnet test / Jest / Vitest / RLS-tester én gang når Claude er ferdig, kun for områder som er endret.
 // Feiler testene, blokkeres stopp én gang slik at Claude retter feilen.
 import { readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +12,8 @@ const stateDir = join(root, '.claude', '.state');
 const suites = [
   { area: 'server', cmd: 'dotnet', args: ['test', 'Vasko.slnx', '--nologo', '-v', 'q'], cwd: join(root, 'server') },
   { area: 'app', cmd: 'npm', args: ['test', '--', '--ci', '--silent'], cwd: join(root, 'app') },
+  { area: 'web', cmd: 'npm', args: ['test'], cwd: join(root, 'web') },
+  { area: 'supabase', cmd: 'npm', args: ['test'], cwd: join(root, 'supabase') },
 ];
 
 const failures = [];
