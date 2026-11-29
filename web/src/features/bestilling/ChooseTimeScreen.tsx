@@ -6,6 +6,7 @@ import { listAvailableSlots } from '../../data/orders';
 import { formatSlot } from '../../domain/format';
 import type { AvailableSlot } from '../../domain/order';
 import { useOrderDraft } from './orderDraft';
+import { rejectionMessage } from './submitting';
 import './bestilling.css';
 
 // Oppgave A2: vis tidslukene som bokser. Først listAvailableSlots('henting'), deretter
@@ -15,7 +16,12 @@ import './bestilling.css';
 export function ChooseTimeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectMessage = (location.state as { rejectionMessage?: string } | null)?.rejectionMessage ?? null;
+  const rawReason = (location.state as { rejectionReason?: string } | null)?.rejectionReason;
+  // Validate that the reason is a known code before looking up the message.
+  const redirectMessage =
+    rawReason === 'slot_full' || rawReason === 'already_booked' || rawReason === 'delivery_too_soon'
+      ? rejectionMessage(rawReason)
+      : null;
   const { draft, update } = useOrderDraft();
   const { pickupSlot, deliverySlot } = draft;
 
@@ -131,9 +137,6 @@ function SlotList({ slots, selected, onSelect }: SlotListProps) {
           onClick={() => onSelect(slot)}
         >
           {formatSlot(slot)}
-          <span className="slot-card__spots">
-            {slot.spotsLeft === 1 ? '1 plass igjen' : `${slot.spotsLeft} plasser`}
-          </span>
         </button>
       ))}
     </div>

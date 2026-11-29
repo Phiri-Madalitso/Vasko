@@ -32,7 +32,8 @@ export function SubmittingScreen() {
         const reason = err instanceof OrderRejectedError ? err.reason : 'unknown';
         const redirect = redirectForRejection(reason);
         if (redirect) {
-          navigate(redirect, { state: { rejectionMessage: rejectionMessage(reason) }, replace: true });
+          // Pass the reason code, not the message text — ChooseTimeScreen maps it to Norwegian.
+          navigate(redirect, { state: { rejectionReason: reason }, replace: true });
         } else {
           setRejection({ message: rejectionMessage(reason), redirect: null });
         }

@@ -8,9 +8,9 @@ export function rejectionMessage(reason: OrderRejection): string {
     case 'already_booked':
       return 'Du har allerede en aktiv bestilling på denne hentetiden.';
     case 'delivery_too_soon':
-      return 'Leveringstiden er for tidlig etter hentingen. Velg en leveringstid litt lenger frem.';
+      return 'Leveringen er for nær hentingen i tid. Velg en leveringstid litt lenger frem.';
     case 'outside_area':
-      return 'Vi henter ikke på denne adressen ennå. Vi utvider området snart.';
+      return 'Vi er ikke i ditt område ennå. Ta kontakt hvis du vil bli varslet når vi utvider.';
     case 'unknown':
       return 'Noe gikk galt. Prøv igjen om et øyeblikk.';
   }

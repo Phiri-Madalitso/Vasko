@@ -10,12 +10,12 @@ describe('rejectionMessage', () => {
     expect(rejectionMessage('already_booked')).toContain('allerede');
   });
 
-  it('delivery_too_soon — leveringen er for tidlig', () => {
-    expect(rejectionMessage('delivery_too_soon')).toContain('leveringstid');
+  it('delivery_too_soon — leveringen er for nær hentingen', () => {
+    expect(rejectionMessage('delivery_too_soon')).toContain('for nær');
   });
 
-  it('outside_area — adressen er utenfor pilotområdet', () => {
-    expect(rejectionMessage('outside_area')).toContain('henter ikke');
+  it('outside_area — ikke i området ennå', () => {
+    expect(rejectionMessage('outside_area')).toContain('ikke i ditt område');
   });
 
   it('unknown — generisk prøv igjen', () => {

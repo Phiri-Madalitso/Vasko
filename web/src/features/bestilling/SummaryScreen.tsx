@@ -15,8 +15,9 @@ export function SummaryScreen() {
   function washLabel(): string {
     if (!preferences) return '—';
     if (preferences.washMode === 'bruksanvisning') return 'Følg bruksanvisningen';
-    const frag = preferences.fragranceFree ? ', parfymefritt' : '';
-    return `Egendefinert, ${preferences.temperature}°${frag}`;
+    const parts: string[] = [`${preferences.temperature}°`];
+    if (preferences.fragranceFree) parts.push('parfymefritt');
+    return `Egendefinert · ${parts.join(' · ')}`;
   }
 
   return (
