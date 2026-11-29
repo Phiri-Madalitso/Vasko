@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DRAFT, ORDER_STATUSES, isDraftComplete, notifiesCustomer, toCustomerStatus } from './order';
+import { EMPTY_DRAFT, ORDER_STATUSES, isDraftComplete, notifiesCustomer, toCustomerStatus, toOrderRejection } from './order';
 import type { TimeSlot } from './order';
 
 const slot = (kind: TimeSlot['kind'], start: string, end: string): TimeSlot => ({
@@ -49,5 +49,15 @@ describe('isDraftComplete', () => {
     expect(
       isDraftComplete({ ...EMPTY_DRAFT, preferences: { washMode: 'bruksanvisning' }, pickupSlot: delivery, deliverySlot: pickup }),
     ).toBe(false);
+  });
+});
+
+describe('toOrderRejection', () => {
+  it('recognises the database reasons', () => {
+    expect(toOrderRejection('slot_full')).toBe('slot_full');
+    expect(toOrderRejection('duplicate key value violates unique constraint "orders_one_open_per_pickup_slot"')).toBe('already_booked');
+    expect(toOrderRejection('delivery_too_soon')).toBe('delivery_too_soon');
+    expect(toOrderRejection('outside_area')).toBe('outside_area');
+    expect(toOrderRejection('network down')).toBe('unknown');
   });
 });

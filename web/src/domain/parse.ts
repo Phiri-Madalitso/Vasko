@@ -1,6 +1,6 @@
 // Rows from Supabase are checked here before the UI uses them (docs/stil.md: validate at the boundary).
 import { ORDER_STATUSES } from './order';
-import type { Order, OrderStatus, Temperature, TimeSlot, WashPreferences } from './order';
+import type { AvailableSlot, Order, OrderStatus, Temperature, TimeSlot, WashPreferences } from './order';
 
 type Row = Record<string, unknown>;
 
@@ -60,4 +60,13 @@ export function parseTimeSlot(value: unknown): TimeSlot {
   const kind = value['kind'];
   if (kind !== 'henting' && kind !== 'levering') throw new Error('Invalid slot kind');
   return { id: str(value, 'id'), kind, startsAt: date(value, 'starts_at'), endsAt: date(value, 'ends_at') };
+}
+
+export function parseAvailableSlot(value: unknown): AvailableSlot {
+  const slot = parseTimeSlot(value);
+  const spotsLeft = isRow(value) ? value['spots_left'] : undefined;
+  if (typeof spotsLeft !== 'number' || !Number.isInteger(spotsLeft) || spotsLeft < 1) {
+    throw new Error('Invalid spots_left');
+  }
+  return { ...slot, spotsLeft };
 }

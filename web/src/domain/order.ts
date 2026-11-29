@@ -30,6 +30,20 @@ export type TimeSlot = {
   endsAt: Date;
 };
 
+/** A slot the customer can choose right now (from available_slots). */
+export type AvailableSlot = TimeSlot & { spotsLeft: number };
+
+/** Why the database refused an order. The UI shows a calm message for each. */
+export type OrderRejection = 'slot_full' | 'already_booked' | 'delivery_too_soon' | 'outside_area' | 'unknown';
+
+export function toOrderRejection(message: string): OrderRejection {
+  if (message.includes('slot_full')) return 'slot_full';
+  if (message.includes('orders_one_open_per_pickup_slot')) return 'already_booked';
+  if (message.includes('delivery_too_soon')) return 'delivery_too_soon';
+  if (message.includes('outside_area')) return 'outside_area';
+  return 'unknown';
+}
+
 /** What the order flow collects before it is sent. */
 export type OrderDraft = {
   preferences: WashPreferences | null;
