@@ -75,6 +75,7 @@ export function subscribeToOrder(id: string, onChange: (order: Order) => void): 
  * For delivery, pass the chosen pickup slot so only slots after the processing time are returned.
  */
 export async function listAvailableSlots(kind: TimeSlot['kind'], pickupSlotId?: string): Promise<AvailableSlot[]> {
+  if (pickupSlotId !== undefined && !UUID.test(pickupSlotId)) throw new Error('Invalid pickupSlotId');
   const { data, error } = await supabase.rpc('available_slots', {
     p_kind: kind,
     ...(pickupSlotId ? { p_pickup_slot_id: pickupSlotId } : {}),
