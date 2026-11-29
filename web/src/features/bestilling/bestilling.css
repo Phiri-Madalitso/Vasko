@@ -1,0 +1,266 @@
+/* Styles scoped to the order flow (A1–A5). Only var(--vasko-*) tokens, no hex values. */
+
+/* A1: wash mode selector */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.choice-card {
+  width: 100%;
+  min-height: 56px;
+  padding: var(--vasko-space-md);
+  background: var(--vasko-krem);
+  border: 1px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-md);
+  color: var(--vasko-navy);
+  font: 400 1rem var(--vasko-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-card[aria-checked='true'] {
+  border: 2px solid var(--vasko-navy);
+  font-weight: 500;
+}
+
+.choice-card:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+/* A1: custom-preferences sub-panel */
+.custom-prefs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-md);
+  padding: var(--vasko-space-md);
+  background: var(--vasko-krem);
+  border-radius: var(--vasko-radius-md);
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vasko-space-md);
+}
+
+.pref-row span {
+  font-size: 0.9375rem;
+}
+
+.pref-buttons {
+  display: flex;
+  gap: var(--vasko-space-xs);
+}
+
+.pref-btn {
+  min-width: 48px;
+  min-height: 36px;
+  padding: 0 var(--vasko-space-sm);
+  background: var(--vasko-krem-lys);
+  border: 1px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-md);
+  color: var(--vasko-navy);
+  font: 400 0.875rem var(--vasko-font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pref-btn[aria-checked='true'] {
+  background: var(--vasko-navy);
+  color: var(--vasko-krem-lys);
+  border-color: var(--vasko-navy);
+  font-weight: 500;
+}
+
+.pref-btn:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+/* A2: time-slot grid */
+.slot-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.slot-section h2 {
+  font-size: 1rem;
+  margin: 0;
+  font-family: var(--vasko-font-body);
+  font-weight: 500;
+}
+
+.slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.slot-card {
+  width: 100%;
+  min-height: 56px;
+  padding: var(--vasko-space-md);
+  background: var(--vasko-krem);
+  border: 1px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-md);
+  color: var(--vasko-navy);
+  font: 400 0.9375rem var(--vasko-font-body);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.slot-card[aria-checked='true'] {
+  border: 2px solid var(--vasko-navy);
+  font-weight: 500;
+}
+
+.slot-card:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+.slot-card__spots {
+  font-size: 0.8125rem;
+  color: var(--vasko-tekst-dempet);
+}
+
+.slot-empty {
+  color: var(--vasko-tekst-dempet);
+  font-size: 0.9375rem;
+}
+
+/* A2: loading skeleton */
+.skeleton {
+  background: var(--vasko-krem);
+  border-radius: var(--vasko-radius-md);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton--line {
+  height: 56px;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* A3: placement cards */
+.placement-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.placement-card {
+  width: 100%;
+  min-height: 56px;
+  padding: var(--vasko-space-md);
+  background: var(--vasko-krem);
+  border: 1px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-md);
+  color: var(--vasko-navy);
+  font: 400 1rem var(--vasko-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.placement-card[aria-checked='true'] {
+  border: 2px solid var(--vasko-navy);
+  font-weight: 500;
+}
+
+.placement-card:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+.placement-card--soon {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.placement-card__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.placement-card__badge {
+  font-size: 0.8125rem;
+  color: var(--vasko-tekst-dempet);
+}
+
+/* A4: summary rows */
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.summary-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vasko-space-md);
+  padding: var(--vasko-space-md) 0;
+  border-bottom: 1px solid var(--vasko-linje);
+}
+
+.summary-row:last-child {
+  border-bottom: none;
+}
+
+.summary-row__label {
+  font-size: 0.875rem;
+  color: var(--vasko-tekst-dempet);
+  flex-shrink: 0;
+}
+
+.summary-row__value {
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.summary-row__edit {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--vasko-navy);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.summary-row__edit:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+/* A5: submitting skeleton */
+.submitting-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-md);
+}
+
+.skeleton--title {
+  height: 32px;
+  width: 60%;
+}
+
+.skeleton--text {
+  height: 16px;
+  width: 80%;
+}
+
+.skeleton--text-short {
+  height: 16px;
+  width: 50%;
+}
