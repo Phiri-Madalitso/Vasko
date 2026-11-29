@@ -24,9 +24,9 @@ export function SubmittingScreen() {
     if (sent.current || !isDraftComplete(draft)) return;
     sent.current = true;
     createOrder(draft)
-      .then((id) => {
+      .then(() => {
         reset();
-        navigate(`/ordre/${id}`, { replace: true });
+        navigate('/', { replace: true });
       })
       .catch((err: unknown) => {
         const reason = err instanceof OrderRejectedError ? err.reason : 'unknown';
