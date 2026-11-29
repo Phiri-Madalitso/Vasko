@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Screen } from '../../components/Screen';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { listAvailableSlots } from '../../data/orders';
@@ -14,6 +14,8 @@ import './bestilling.css';
 // Lagre med update({ pickupSlot, deliverySlot }). Bruk formatSlot() for teksten.
 export function ChooseTimeScreen() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectMessage = (location.state as { rejectionMessage?: string } | null)?.rejectionMessage ?? null;
   const { draft, update } = useOrderDraft();
   const { pickupSlot, deliverySlot } = draft;
 
@@ -63,6 +65,11 @@ export function ChooseTimeScreen() {
         </PrimaryButton>
       }
     >
+      {redirectMessage && (
+        <p className="error" role="alert">
+          {redirectMessage}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           Noe gikk galt. Prøv igjen om et øyeblikk.
