@@ -10,6 +10,7 @@ export const ORDER_STATUSES = [
   'hentet_fra_renseri',
   'pa_vei_til_kunde',
   'levert',
+  'avbrutt',
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -48,8 +49,9 @@ export type Order = {
 };
 
 /** The simplified status the customer sees (whiteboard: "forenklet for kunde"). */
-export type CustomerStatus = 'bestilt' | 'hentet' | 'vaskes' | 'pa_vei' | 'levert';
+export type CustomerStatus = 'bestilt' | 'hentet' | 'vaskes' | 'pa_vei' | 'levert' | 'avbrutt';
 
+/** The five steps shown on "Følg bestillingen". A cancelled order is shown on its own, not as a step. */
 export const CUSTOMER_STATUSES: readonly CustomerStatus[] = ['bestilt', 'hentet', 'vaskes', 'pa_vei', 'levert'];
 
 export function toCustomerStatus(status: OrderStatus): CustomerStatus {
@@ -67,6 +69,8 @@ export function toCustomerStatus(status: OrderStatus): CustomerStatus {
       return 'pa_vei';
     case 'levert':
       return 'levert';
+    case 'avbrutt':
+      return 'avbrutt';
   }
 }
 
@@ -76,6 +80,7 @@ export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
   vaskes: 'Vaskes',
   pa_vei: 'På vei til deg',
   levert: 'Levert',
+  avbrutt: 'Avbrutt',
 };
 
 /** Only these statuses send a push to the customer. */

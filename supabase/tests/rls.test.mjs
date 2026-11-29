@@ -33,9 +33,9 @@ for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).
 }
 await db.exec(`
 insert into auth.users values ('${A}'),('${B}'),('${D}'),('${D2}'),('${ADM}');
-insert into public.profiles (id, role, display_name, address_line, postal_code) values
- ('${A}','kunde','Kunde A','Testveien 1','0000'),('${B}','kunde','Kunde B','Testveien 2','0000'),
- ('${D}','sjafor','Sjåfør 1',null,null),('${D2}','sjafor','Sjåfør 2',null,null),('${ADM}','admin','Admin',null,null);
+insert into public.profiles (id, role, display_name, address_line, postal_code, phone) values
+ ('${A}','kunde','Kunde A','Testveien 1','0000','+47 00000000'),('${B}','kunde','Kunde B','Testveien 2','0000',null),
+ ('${D}','sjafor','Sjåfør 1',null,null,null),('${D2}','sjafor','Sjåfør 2',null,null,null),('${ADM}','admin','Admin',null,null,null);
 `);
 
 let pass = 0;
@@ -96,36 +96,52 @@ await expectErr('driver cannot create order', () => as(D, insertOrder(p, d)), 'r
 
 await expectRows('A sees only own orders', () => as(A, `select id from public.orders`), 2);
 await expectRows('B sees only own profile', () => as(B, `select id from public.profiles`), 1);
-await expectRows('kunde cannot update status', () => as(A, `update public.orders set status='levert' where id='${orderA}' returning id`), 0);
+await expectErr('kunde cannot update status', () => as(A, `update public.orders set status='levert' where id='${orderA}'`), 'permission');
 
-// --- Drivers -------------------------------------------------------------------------
-await expectRows('driver sees unassigned orders', () => as(D, `select id from public.orders`), 3);
-await expectRows('driver sees no addresses before taking an order', () => as(D, `select id from public.profiles where role='kunde'`), 0);
-await expectOk('driver takes A order', () => as(D, `update public.orders set driver_id='${D}', status='sett' where id='${orderA}'`));
-await expectErr('driver cannot skip steps', () => as(D, `update public.orders set status='levert' where id='${orderA}'`), 'status_must_move_one_step');
-await expectErr('driver cannot go back', () => as(D, `update public.orders set status='bestilt' where id='${orderA}'`), 'status_must_move_one_step');
-await expectErr('driver cannot hand order to someone else', () => as(D, `update public.orders set driver_id='${A}' where id='${orderA}'`), 'driver_must_be_self');
+// --- Admin assigns, drivers move status through set_order_status() ---------------------
+const setStatus = (id, status) => `select public.set_order_status('${id}', '${status}')`;
+await expectRows('driver sees no orders before assignment', () => as(D, `select id from public.orders`), 0);
+await expectRows('driver cannot assign themselves', () => as(D, `update public.orders set driver_id='${D}' where id='${orderA}' returning id`), 0);
+await expectErr('driver cannot set status on unassigned order', () => as(D, setStatus(orderA, 'sett')), 'order_not_found');
+await expectErr('admin cannot assign a customer as driver', () => as(ADM, `update public.orders set driver_id='${A}' where id='${orderA}'`), 'assignee_not_driver');
+await expectOk('admin assigns A order to driver 1', () => as(ADM, `update public.orders set driver_id='${D}' where id='${orderA}'`));
+await expectOk('admin assigns B order to driver 2', () => as(ADM, `update public.orders set driver_id='${D2}' where id='${orderB}'`));
+await expectErr('admin cannot set status directly', () => as(ADM, `update public.orders set status='levert' where id='${orderA}'`), 'permission');
+await expectRows('driver 1 sees only own order', () => as(D, `select id from public.orders`), 1);
+await expectOk('driver marks order as seen', () => as(D, setStatus(orderA, 'sett')));
+await expectErr('driver cannot skip steps', () => as(D, setStatus(orderA, 'levert')), 'status_must_move_one_step');
+await expectErr('driver cannot go back', () => as(D, setStatus(orderA, 'bestilt')), 'status_must_move_one_step');
+await expectErr('driver cannot send null status', () => as(D, `select public.set_order_status('${orderA}', null)`), 'invalid_status');
+await expectErr('driver cannot cancel', () => as(D, setStatus(orderA, 'avbrutt')), 'status_must_move_one_step');
+await expectErr('other driver cannot touch A order', () => as(D2, setStatus(orderA, 'pa_vei_til_henting')), 'order_not_found');
+await expectErr('customer cannot set status', () => as(A, setStatus(orderA, 'pa_vei_til_henting')), 'order_not_found');
 await expectErr('driver cannot change wash_mode', () => as(D, `update public.orders set wash_mode='egendefinert' where id='${orderA}'`), 'permission');
-await expectRows('other driver cannot see or touch A order', () => as(D2, `update public.orders set status='pa_vei_til_henting' where id='${orderA}' returning id`), 0);
+await expectErr('nobody can set driver_notified from the app', () => as(ADM, `update public.orders set driver_notified=true where id='${orderA}'`), 'permission');
+await expectErr('anon cannot call set_order_status', async () => {
+  await db.exec('set role anon');
+  try { await db.query(setStatus(orderA, 'levert')); } finally { await db.exec('reset role'); }
+}, 'permission');
+
+// --- Driver sees the address only for own stops today ----------------------------------
 await expectRows('driver sees no address when stop is not today', () => as(D, `select id from public.profiles where role='kunde'`), 0);
-await expectOk('admin moves A pickup slot to today', () => as(ADM, `update public.time_slots set
+await expectOk('admin moves pickup slot to today', () => as(ADM, `update public.time_slots set
   starts_at = (date_trunc('day', now() at time zone 'Europe/Oslo') + interval '12 hours') at time zone 'Europe/Oslo',
   ends_at = (date_trunc('day', now() at time zone 'Europe/Oslo') + interval '14 hours') at time zone 'Europe/Oslo'
   where id = '${p}'`));
-await expectRows('driver sees address for own stop today', () => as(D, `select address_line from public.profiles where role='kunde'`), 1);
-await expectRows('driver does not see B address (not assigned)', () => as(D, `select id from public.profiles where id='${B}'`), 0);
-await expectOk('driver moves one step', () => as(D, `update public.orders set status='pa_vei_til_henting' where id='${orderA}'`));
+await expectRows('driver sees address and phone for own stop today', () => as(D, `select address_line, phone from public.profiles where role='kunde'`), 1);
+await expectRows('driver does not see B address (other driver)', () => as(D, `select id from public.profiles where id='${B}'`), 0);
+await expectOk('driver moves one step', () => as(D, setStatus(orderA, 'pa_vei_til_henting')));
 
 // --- Admin ---------------------------------------------------------------------------
-await expectOk('admin can correct status backwards', () => as(ADM, `update public.orders set status='sett' where id='${orderA}'`));
-await expectErr('admin cannot assign a customer as driver', () => as(ADM, `update public.orders set driver_id='${A}' where id='${orderB}'`), 'assignee_not_driver');
-await expectOk('admin assigns B order to driver 2', () => as(ADM, `update public.orders set driver_id='${D2}' where id='${orderB}'`));
-await expectRows('driver 1 no longer sees B order', () => as(D, `select id from public.orders where id='${orderB}'`), 0);
+await expectOk('admin can correct status backwards', () => as(ADM, setStatus(orderA, 'sett')));
+await expectOk('admin can cancel', () => as(ADM, setStatus(orderB, 'avbrutt')));
+await expectRows('driver 2 loses address access when order is cancelled', () => as(D2, `select id from public.profiles where id='${B}'`), 0);
 
 // --- Status history ------------------------------------------------------------------
-const events = await as(A, `select status from public.order_status_events where order_id='${orderA}' order by id`);
+const events = await as(A, `select status, changed_by from public.order_status_events where order_id='${orderA}' order by id`);
 const history = events.rows.map((r) => r.status).join(' -> ');
 if (history === 'bestilt -> sett -> pa_vei_til_henting -> sett') ok('A sees own status history', history); else bad('A status history', history);
+if (events.rows[1]?.changed_by === D) ok('history records who changed status'); else bad('history changed_by', String(events.rows[1]?.changed_by));
 await expectRows('B sees no events for A order', () => as(B, `select * from public.order_status_events where order_id='${orderA}'`), 0);
 
 // --- Push subscriptions --------------------------------------------------------------

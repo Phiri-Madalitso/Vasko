@@ -3,7 +3,7 @@
 
 create type public.user_role as enum ('kunde', 'sjafor', 'admin');
 
--- Order matters: drivers may only move an order forward along this list.
+-- Order matters: drivers may only move an order one step forward along this list (set_order_status).
 create type public.order_status as enum (
   'bestilt',             -- customer placed the order
   'sett',                -- driver has seen it
@@ -12,7 +12,9 @@ create type public.order_status as enum (
   'levert_renseri',      -- handed in at the dry cleaner
   'hentet_fra_renseri',  -- collected from the dry cleaner
   'pa_vei_til_kunde',    -- on the way back (customer gets push)
-  'levert'               -- delivered (customer gets push)
+  'levert',              -- delivered (customer gets push)
+  'avbrutt'              -- cancelled, admin only
+  -- Keep 'levert' and 'avbrutt' last: set_order_status treats them as final for drivers.
 );
 
 create type public.wash_mode as enum ('bruksanvisning', 'egendefinert');
@@ -28,6 +30,7 @@ create table public.profiles (
   display_name text not null check (char_length(display_name) between 1 and 80),
   address_line text check (char_length(address_line) <= 200),
   postal_code text check (postal_code ~ '^[0-9]{4}$'),
+  phone text check (phone ~ '^\+?[0-9 ]{8,16}$'),
   created_at timestamptz not null default now()
 );
 
@@ -69,6 +72,8 @@ create table public.orders (
   placement public.placement not null default 'dor',
   status public.order_status not null default 'bestilt',
   driver_id uuid references public.profiles (id) on delete set null,
+  -- Set by the 45-minute reminder job (service role only), so the driver is reminded once.
+  driver_notified boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   -- Custom preferences only make sense in "egendefinert" mode.
@@ -149,27 +154,11 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  statuses public.order_status[] := enum_range(null::public.order_status);
 begin
-  if public.my_role() = 'sjafor' then
-    -- A driver works on their own or unassigned orders, takes them by setting status,
-    -- and moves exactly one step at a time.
-    if old.driver_id is not null and old.driver_id <> auth.uid() then
-      raise exception 'not_your_order';
-    end if;
-    if new.driver_id is distinct from auth.uid() then
-      raise exception 'driver_must_be_self';
-    end if;
-    if new.status <> old.status
-      and array_position(statuses, new.status) <> array_position(statuses, old.status) + 1 then
-      raise exception 'status_must_move_one_step';
-    end if;
-  elsif new.driver_id is not null and new.driver_id is distinct from old.driver_id then
-    -- Admin may correct status freely, but can only assign real drivers.
-    if not exists (select 1 from public.profiles where id = new.driver_id and role = 'sjafor') then
-      raise exception 'assignee_not_driver';
-    end if;
+  -- Only admin can update orders directly (RLS), and only real drivers can be assigned.
+  if new.driver_id is not null and new.driver_id is distinct from old.driver_id
+    and not exists (select 1 from public.profiles where id = new.driver_id and role = 'sjafor') then
+    raise exception 'assignee_not_driver';
   end if;
   new.updated_at := now();
   return new;
@@ -179,6 +168,46 @@ $$;
 create trigger orders_validate_update
 before update on public.orders
 for each row execute function public.validate_order_update();
+
+-- The only way to change status. Drivers: their own order, exactly one step forward,
+-- never 'avbrutt'. Admin: any status, to correct mistakes or cancel.
+create function public.set_order_status(p_order_id uuid, p_status public.order_status)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_order public.orders;
+  statuses public.order_status[] := enum_range(null::public.order_status);
+  caller_role public.user_role := public.my_role();
+begin
+  if p_status is null then
+    raise exception 'invalid_status';
+  end if;
+
+  -- Access is checked in the query, so callers never lock rows they may not touch.
+  -- Same message for "missing" and "not yours", so ids of other orders cannot be probed.
+  select * into current_order
+  from public.orders
+  where id = p_order_id
+    and (caller_role = 'admin' or (caller_role = 'sjafor' and driver_id = auth.uid()))
+  for update;
+  if current_order.id is null then
+    raise exception 'order_not_found';
+  end if;
+
+  if caller_role = 'sjafor' and (
+    current_order.status in ('levert', 'avbrutt')
+    or p_status = 'avbrutt'
+    or array_position(statuses, p_status) <> array_position(statuses, current_order.status) + 1
+  ) then
+    raise exception 'status_must_move_one_step';
+  end if;
+
+  update public.orders set status = p_status where id = p_order_id;
+end;
+$$;
 
 create function public.log_order_status()
 returns trigger
@@ -207,14 +236,17 @@ revoke all on all sequences in schema public from anon, authenticated;
 revoke execute on function public.my_role() from public, anon;
 revoke execute on function public.validate_new_order(), public.validate_order_update(),
   public.log_order_status() from public, anon, authenticated;
+revoke execute on function public.set_order_status(uuid, public.order_status) from public, anon;
 grant execute on function public.my_role() to authenticated;
+grant execute on function public.set_order_status(uuid, public.order_status) to authenticated;
 
 grant select on public.profiles to authenticated;
 grant select, insert, update, delete on public.time_slots to authenticated;
 grant select on public.orders to authenticated;
 grant insert (wash_mode, temperature, fragrance_free, pickup_slot_id, delivery_slot_id, placement)
   on public.orders to authenticated;
-grant update (status, driver_id) on public.orders to authenticated;
+-- Status only changes through set_order_status(); admin assigns drivers directly.
+grant update (driver_id) on public.orders to authenticated;
 grant select on public.order_status_events to authenticated;
 grant select, insert, delete on public.push_subscriptions to authenticated;
 
@@ -241,7 +273,7 @@ create policy profiles_select_driver on public.profiles
       join public.time_slots t on t.id in (o.pickup_slot_id, o.delivery_slot_id)
       where o.customer_id = profiles.id
         and o.driver_id = auth.uid()
-        and o.status <> 'levert'
+        and o.status not in ('levert', 'avbrutt')
         and (t.starts_at at time zone 'Europe/Oslo')::date = (now() at time zone 'Europe/Oslo')::date
     )
   );
@@ -256,19 +288,13 @@ create policy time_slots_admin_update on public.time_slots
 create policy time_slots_admin_delete on public.time_slots
   for delete to authenticated using (public.my_role() = 'admin');
 
--- Orders: customers create and read their own. Drivers see their own and unassigned ones; admin sees all.
+-- Orders: customers create and read their own. Drivers see orders admin assigned to them; admin sees all.
 create policy orders_customer_select on public.orders
   for select to authenticated using (customer_id = auth.uid());
 create policy orders_customer_insert on public.orders
   for insert to authenticated with check (public.my_role() = 'kunde' and customer_id = auth.uid());
 create policy orders_driver_select on public.orders
-  for select to authenticated using (
-    public.my_role() = 'sjafor' and (driver_id = auth.uid() or driver_id is null)
-  );
-create policy orders_driver_update on public.orders
-  for update to authenticated
-  using (public.my_role() = 'sjafor' and (driver_id = auth.uid() or driver_id is null))
-  with check (public.my_role() = 'sjafor' and driver_id = auth.uid());
+  for select to authenticated using (public.my_role() = 'sjafor' and driver_id = auth.uid());
 create policy orders_admin_select on public.orders
   for select to authenticated using (public.my_role() = 'admin');
 create policy orders_admin_update on public.orders
@@ -283,5 +309,5 @@ create policy order_status_events_select on public.order_status_events
 create policy push_subscriptions_own on public.push_subscriptions
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- Realtime: lets the customer's "Følg bestilling" screen update live (RLS still applies).
+-- Realtime: lets the customer's "Følg bestillingen" screen update live (RLS still applies).
 alter publication supabase_realtime add table public.orders;

@@ -20,6 +20,7 @@ describe('toCustomerStatus', () => {
       'vaskes',
       'pa_vei',
       'levert',
+      'avbrutt',
     ]);
   });
 });
