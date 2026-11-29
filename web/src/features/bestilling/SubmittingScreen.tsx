@@ -7,7 +7,8 @@ import { isDraftComplete } from '../../domain/order';
 import { useOrderDraft } from './orderDraft';
 
 // Oppgave A5 (lasteside): send ordren, og gå videre til "Følg bestillingen" (person B sin skjerm).
-// Lasteteksten skal få en skeleton når A5 bygges.
+// Lasteteksten skal få en skeleton når A5 bygges. Ved OrderRejectedError med reason 'slot_full'
+// (noen tok siste plass): send kunden tilbake til /bestill/tid med en rolig forklaring.
 export function SubmittingScreen() {
   const navigate = useNavigate();
   const { draft, reset } = useOrderDraft();

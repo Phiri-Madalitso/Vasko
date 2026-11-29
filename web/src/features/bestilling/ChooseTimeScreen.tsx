@@ -3,8 +3,9 @@ import { Screen } from '../../components/Screen';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useOrderDraft } from './orderDraft';
 
-// Oppgave A2: vis tidslukene admin har lagt inn som bokser (listAvailableSlots('henting') og
-// listAvailableSlots('levering')). Leveringsluker som starter før hentingen slutter, skjules.
+// Oppgave A2: vis tidslukene som bokser. Først listAvailableSlots('henting'), deretter
+// listAvailableSlots('levering', pickupSlot.id). Databasen skjuler fulle luker, andre områder og
+// leveringer før behandlingstiden er over, så her trengs ingen egen filtrering.
 // Lagre med update({ pickupSlot, deliverySlot }). Bruk formatSlot() for teksten.
 export function ChooseTimeScreen() {
   const navigate = useNavigate();

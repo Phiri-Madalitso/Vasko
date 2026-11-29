@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrder, parseTimeSlot } from './parse';
+import { parseAvailableSlot, parseOrder, parseTimeSlot } from './parse';
 
 const row = {
   id: 'o1',
@@ -34,5 +34,17 @@ describe('parseTimeSlot', () => {
     expect(() =>
       parseTimeSlot({ id: 's', kind: 'annet', starts_at: '2026-12-01T16:00:00Z', ends_at: '2026-12-01T18:00:00Z' }),
     ).toThrow();
+  });
+});
+
+describe('parseAvailableSlot', () => {
+  const slot = { id: 's', kind: 'henting', starts_at: '2026-12-01T16:00:00Z', ends_at: '2026-12-01T18:00:00Z' };
+
+  it('keeps the number of spots left', () => {
+    expect(parseAvailableSlot({ ...slot, spots_left: 2 }).spotsLeft).toBe(2);
+  });
+
+  it('rejects a full slot', () => {
+    expect(() => parseAvailableSlot({ ...slot, spots_left: 0 })).toThrow();
   });
 });

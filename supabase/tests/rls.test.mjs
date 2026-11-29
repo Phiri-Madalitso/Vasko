@@ -13,13 +13,16 @@ const B = '00000000-0000-0000-0000-00000000000b';
 const D = '00000000-0000-0000-0000-00000000000d';
 const D2 = '00000000-0000-0000-0000-0000000000d2';
 const ADM = '00000000-0000-0000-0000-0000000000ad';
+const C = '00000000-0000-0000-0000-00000000000c';
+const E = '00000000-0000-0000-0000-00000000000e';
+const ANON_USER = '00000000-0000-0000-0000-0000000000a0';
 
 // Like Supabase: anon and authenticated get ALL on new objects in public by default,
 // so a migration that forgets to revoke shows up here.
 await db.exec(`
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
 create schema auth; grant usage on schema auth to authenticated, anon;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, is_anonymous boolean not null default false);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant execute on function auth.uid() to authenticated, anon;
 grant usage on schema public to authenticated, anon;
@@ -32,10 +35,15 @@ for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).
   await db.exec(readFileSync(join(migrationsDir, file), 'utf8'));
 }
 await db.exec(`
-insert into auth.users values ('${A}'),('${B}'),('${D}'),('${D2}'),('${ADM}');
+insert into auth.users (id, email) values ('${A}','a@test.invalid'),('${B}','b@test.invalid'),('${C}','c@test.invalid'),('${D}','d@test.invalid'),('${D2}','d2@test.invalid'),('${ADM}','adm@test.invalid'),('${E}','e@test.invalid');
+insert into auth.users (id, is_anonymous) values ('${ANON_USER}', true);
 insert into public.profiles (id, role, display_name, address_line, postal_code, phone) values
  ('${A}','kunde','Kunde A','Testveien 1','0000','+47 00000000'),('${B}','kunde','Kunde B','Testveien 2','0000',null),
- ('${D}','sjafor','Sjåfør 1',null,null,null),('${D2}','sjafor','Sjåfør 2',null,null,null),('${ADM}','admin','Admin',null,null,null);
+ ('${D}','sjafor','Sjåfør 1',null,'0000',null),('${D2}','sjafor','Sjåfør 2',null,null,null),('${ADM}','admin','Admin',null,null,null),
+ ('${C}','kunde','Kunde C','Langt unna 1','9999',null),
+ ('${E}','kunde','Kunde E','Testveien 5','0000',null)
+on conflict (id) do update set role = excluded.role, display_name = excluded.display_name,
+  address_line = excluded.address_line, postal_code = excluded.postal_code, phone = excluded.phone;
 `);
 
 let pass = 0;
@@ -75,18 +83,35 @@ for (const t of tables.rows) {
   else bad(`table ${t.relname}`, `rls=${t.relrowsecurity} anon=${t.anon_access}`);
 }
 
+// --- Areas ---------------------------------------------------------------------------
+await expectRows('new auth users get a kunde profile automatically', () => db.query(`select 1 from public.profiles where id='${C}' and role='kunde'`), 1);
+await expectRows('anonymous sign-ins get no profile', () => db.query(`select 1 from public.profiles where id='${ANON_USER}'`), 0);
+const area = (await expectOk('admin creates area with postal code', () => as(ADM, `with a as (insert into public.areas (name) values ('Testområde') returning id)
+  insert into public.area_postal_codes (postal_code, area_id) select '0000', id from a returning area_id`))).rows[0].area_id;
+await expectErr('kunde cannot create areas', () => as(A, `insert into public.areas (name) values ('Mitt')`), 'row-level');
+await expectOk('kunde can correct own phone', () => as(B, `update public.profiles set phone = '+47 11111111' where id = '${B}'`));
+await expectErr('kunde cannot change own role', () => as(B, `update public.profiles set role = 'admin' where id = '${B}'`), 'permission');
+await expectRows('kunde cannot change someone else', () => as(B, `update public.profiles set phone = '+47 22222222' where id = '${A}' returning id`), 0);
+await expectRows('kunde cannot read settings', () => as(A, `select * from public.app_settings`), 0);
+
 // --- Time slots ------------------------------------------------------------------------
-const slots = await expectOk('admin creates slots', () => as(ADM, `insert into public.time_slots (kind, starts_at, ends_at) values
-  ('henting', now() + interval '1 day', now() + interval '1 day 2 hours'),
-  ('levering', now() + interval '3 days', now() + interval '3 days 2 hours'),
-  ('henting', now() - interval '1 day', now() - interval '23 hours') returning id`));
-const [p, d, past] = slots.rows.map((r) => r.id);
-await expectErr('kunde cannot create slots', () => as(A, `insert into public.time_slots (kind, starts_at, ends_at) values ('henting', now()+interval '1 day', now()+interval '2 days')`), 'row-level');
+const slots = await expectOk('admin creates slots', () => as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('henting', now() + interval '1 day', now() + interval '1 day 2 hours', '${area}'),
+  ('levering', now() + interval '3 days', now() + interval '3 days 2 hours', '${area}'),
+  ('henting', now() - interval '1 day', now() - interval '23 hours', '${area}'),
+  ('levering', now() + interval '2 days', now() + interval '2 days 2 hours', '${area}'),
+  ('henting', now() + interval '1 day', now() + interval '1 day 2 hours', '${area}') returning id`));
+const [p, d, past, dSoon, p2] = slots.rows.map((r) => r.id);
+await as(ADM, `update public.time_slots set capacity = 10 where id = '${d}'`);
+await as(ADM, `update public.time_slots set capacity = 2 where id = '${p}'`);
+await expectErr('kunde cannot create slots', () => as(A, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values ('henting', now()+interval '1 day', now()+interval '2 days', '${area}')`), 'row-level');
+await expectErr('admin cannot set booked directly', () => as(ADM, `update public.time_slots set booked = 0 where id = '${p}'`), 'permission');
 
 // --- Customer orders -----------------------------------------------------------------
 const orderA = (await expectOk('kunde A orders (bruksanvisning)', () => as(A, insertOrder(p, d)))).rows[0].id;
-await expectOk('kunde A orders (egendefinert)', () => as(A, `insert into public.orders (wash_mode, temperature, fragrance_free, pickup_slot_id, delivery_slot_id) values ('egendefinert',40,true,'${p}','${d}')`));
-const orderB = (await expectOk('kunde B orders', () => as(B, insertOrder(p, d)))).rows[0].id;
+await expectOk('kunde A orders (egendefinert)', () => as(A, `insert into public.orders (wash_mode, temperature, fragrance_free, pickup_slot_id, delivery_slot_id) values ('egendefinert',40,true,'${p2}','${d}')`));
+await expectErr('one household cannot take two spots in the same pickup slot', () => as(A, insertOrder(p, d)), 'orders_one_open_per_pickup_slot');
+await expectRows('the refused order did not keep a spot', () => db.query(`select 1 from public.time_slots where id = '${p}' and booked = 1`), 1);
 await expectErr('egendefinert without temperature fails', () => as(A, `insert into public.orders (wash_mode, pickup_slot_id, delivery_slot_id) values ('egendefinert','${p}','${d}')`), 'check');
 await expectErr('kunde cannot set status on insert', () => as(A, `insert into public.orders (wash_mode, pickup_slot_id, delivery_slot_id, status) values ('bruksanvisning','${p}','${d}','levert')`), 'permission');
 await expectErr('kunde cannot spoof customer_id', () => as(A, `insert into public.orders (wash_mode, pickup_slot_id, delivery_slot_id, customer_id) values ('bruksanvisning','${p}','${d}','${B}')`), 'permission');
@@ -94,7 +119,23 @@ await expectErr('past pickup slot rejected', () => as(A, insertOrder(past, d)), 
 await expectErr('swapped slots rejected', () => as(A, insertOrder(d, p)), 'invalid_pickup_slot');
 await expectErr('driver cannot create order', () => as(D, insertOrder(p, d)), 'row-level');
 
+const orderB = (await expectOk('kunde B orders', () => as(B, insertOrder(p, d)))).rows[0].id;
 await expectRows('A sees only own orders', () => as(A, `select id from public.orders`), 2);
+
+// --- Capacity, area and processing time ------------------------------------------------
+await expectErr('pickup slot is full when capacity is reached', () => as(E, insertOrder(p, d)), 'slot_full');
+await expectRows('full slot is not offered', () => as(E, `select * from public.available_slots('henting') where id = '${p}'`), 0);
+await expectRows('slot with room is offered with spots left', () => as(E, `select * from public.available_slots('henting') where id = '${p2}' and spots_left = 2`), 1);
+await expectRows('customers only see slots on their own orders in the table', () => as(E, `select id from public.time_slots`), 0);
+await expectRows('A sees the slots of own orders', () => as(A, `select id from public.time_slots`), 3);
+await expectErr('delivery too soon after pickup is rejected', () => as(A, insertOrder(p, dSoon)), 'delivery_too_soon');
+await expectRows('delivery too soon is not offered', () => as(A, `select id from public.available_slots('levering', '${p}')`), 1);
+await expectErr('customer outside the area cannot book', () => as(C, insertOrder(p, d)), 'outside_area');
+await expectRows('customer outside the area sees no slots', () => as(C, `select * from public.available_slots('levering')`), 0);
+await expectErr('anon cannot list slots', async () => {
+  await db.exec('set role anon');
+  try { await db.query(`select * from public.available_slots('henting')`); } finally { await db.exec('reset role'); }
+}, 'permission');
 await expectRows('B sees only own profile', () => as(B, `select id from public.profiles`), 1);
 await expectErr('kunde cannot update status', () => as(A, `update public.orders set status='levert' where id='${orderA}'`), 'permission');
 
@@ -135,6 +176,10 @@ await expectOk('driver moves one step', () => as(D, setStatus(orderA, 'pa_vei_ti
 // --- Admin ---------------------------------------------------------------------------
 await expectOk('admin can correct status backwards', () => as(ADM, setStatus(orderA, 'sett')));
 await expectOk('admin can cancel', () => as(ADM, setStatus(orderB, 'avbrutt')));
+await expectRows('cancelling gives the spot back', () => db.query(`select 1 from public.time_slots where id = '${p}' and booked = 1`), 1);
+await expectOk('admin un-cancels B order', () => as(ADM, setStatus(orderB, 'bestilt')));
+await expectRows('un-cancelling takes the spot again', () => db.query(`select 1 from public.time_slots where id = '${p}' and booked = 2`), 1);
+await expectOk('admin cancels B order again', () => as(ADM, setStatus(orderB, 'avbrutt')));
 await expectRows('driver 2 loses address access when order is cancelled', () => as(D2, `select id from public.profiles where id='${B}'`), 0);
 
 // --- Status history ------------------------------------------------------------------
@@ -143,6 +188,53 @@ const history = events.rows.map((r) => r.status).join(' -> ');
 if (history === 'bestilt -> sett -> pa_vei_til_henting -> sett') ok('A sees own status history', history); else bad('A status history', history);
 if (events.rows[1]?.changed_by === D) ok('history records who changed status'); else bad('history changed_by', String(events.rows[1]?.changed_by));
 await expectRows('B sees no events for A order', () => as(B, `select * from public.order_status_events where order_id='${orderA}'`), 0);
+
+// --- Notification outbox ----------------------------------------------------------------
+await expectOk('admin moves A order to on the way', () => as(ADM, setStatus(orderA, 'pa_vei_til_kunde')));
+await expectOk('admin marks A order delivered', () => as(ADM, setStatus(orderA, 'levert')));
+await expectOk('setting delivered again', () => as(ADM, setStatus(orderA, 'pa_vei_til_kunde')).then(() => as(ADM, setStatus(orderA, 'levert'))));
+await expectRows('exactly one message per kind, no duplicates', () => db.query(`select kind from public.notifications where order_id='${orderA}' and recipient_id='${A}'`), 2);
+await expectErr('customer cannot read the outbox', () => as(A, `select * from public.notifications`), 'permission');
+await expectErr('customer cannot claim messages', () => as(A, `select * from public.claim_notifications(10)`), 'permission');
+const claimed = await db.query(`select * from public.claim_notifications(10)`);
+if (claimed.rows.length === 2) ok('sender claims due messages'); else bad('claim', String(claimed.rows.length));
+await expectRows('claimed messages are leased, not handed out twice', () => db.query(`select * from public.claim_notifications(10)`), 0);
+const [first, second] = claimed.rows;
+await db.query(`select public.complete_notification('${first.id}', true)`);
+await db.query(`select public.complete_notification('${second.id}', false)`);
+const after = await db.query(`select state, attempts, round(extract(epoch from next_attempt_at - now()) / 60) as wait from public.notifications where id in ('${first.id}', '${second.id}') order by state`);
+const states = after.rows.map((r) => `${r.state}:${r.attempts}:${r.wait}`).join(' ');
+if (states === 'venter:1:2 sendt:1:2' || states.startsWith('venter:1:2 sendt')) ok('sent is marked, failed retries after 2 minutes', states); else bad('backoff', states);
+for (let i = 0; i < 4; i++) {
+  await db.query(`update public.notifications set next_attempt_at = now() where id = '${second.id}'`);
+  await db.query(`select public.claim_notifications(10)`);
+  await db.query(`select public.complete_notification('${second.id}', false)`);
+}
+await expectRows('gives up after 5 attempts', () => db.query(`select 1 from public.notifications where id='${second.id}' and state='feilet' and attempts=5`), 1);
+
+// --- Driver reminder 45 minutes before pickup -------------------------------------------
+const soon = await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('henting', now() + interval '30 minutes', now() + interval '2 hours', '${area}') returning id`);
+const pSoon = soon.rows[0].id;
+const orderSoon = (await as(A, insertOrder(pSoon, d))).rows[0].id;
+await expectRows('no reminder before a driver is assigned', () => db.query(`select public.enqueue_driver_reminders() as n`).then((r) => ({ rows: r.rows.filter((x) => x.n > 0) })), 0);
+await as(ADM, `update public.orders set driver_id='${D}' where id='${orderSoon}'`);
+const first45 = await db.query(`select public.enqueue_driver_reminders() as n`);
+if (first45.rows[0].n === 1) ok('reminder queued 45 minutes before pickup'); else bad('reminder', JSON.stringify(first45.rows));
+const second45 = await db.query(`select public.enqueue_driver_reminders() as n`);
+if (second45.rows[0].n === 0) ok('reminder is only queued once'); else bad('reminder twice', JSON.stringify(second45.rows));
+await expectRows('reminder goes to the driver', () => db.query(`select 1 from public.notifications where order_id='${orderSoon}' and recipient_id='${D}' and kind='sjafor_paminnelse'`), 1);
+
+await expectOk('deleting an order', () => db.query(`delete from public.orders where id = '${orderSoon}'`));
+await expectRows('deleting an order frees its spot', () => db.query(`select 1 from public.time_slots where id = '${pSoon}' and booked = 0`), 1);
+
+// --- Time in status (admin insight) --------------------------------------------------------
+await expectRows('A sees durations for own order', () => as(A, `select status from public.order_status_durations where order_id='${orderA}' and left_at is not null`), 7);
+await expectRows('B sees no durations for A order', () => as(B, `select * from public.order_status_durations where order_id='${orderA}'`), 0);
+await expectErr('anon cannot read durations', async () => {
+  await db.exec('set role anon');
+  try { await db.query('select * from public.order_status_durations'); } finally { await db.exec('reset role'); }
+}, 'permission');
 
 // --- Push subscriptions --------------------------------------------------------------
 await expectOk('A saves push subscription', () => as(A, `insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/fcm/send/abc','x','y')`));

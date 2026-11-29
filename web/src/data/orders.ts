@@ -1,7 +1,8 @@
 import { supabase } from '../lib/supabase';
 import { isDraftComplete } from '../domain/order';
-import type { Order, OrderDraft, TimeSlot } from '../domain/order';
-import { parseOrder, parseTimeSlot } from '../domain/parse';
+import { toOrderRejection } from '../domain/order';
+import type { AvailableSlot, Order, OrderDraft, OrderRejection, TimeSlot } from '../domain/order';
+import { parseAvailableSlot, parseOrder, parseTimeSlot } from '../domain/parse';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,7 +13,16 @@ export function isOrderId(id: string): boolean {
 
 const ORDER_COLUMNS = 'id, wash_mode, temperature, fragrance_free, pickup_slot_id, delivery_slot_id, placement, status, created_at';
 
-/** Person A: called from the summary screen. Returns the new order id. */
+export class OrderRejectedError extends Error {
+  readonly reason: OrderRejection;
+
+  constructor(reason: OrderRejection) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** Person A: called from the summary screen. Returns the new order id, or throws OrderRejectedError. */
 export async function createOrder(draft: OrderDraft): Promise<string> {
   if (!isDraftComplete(draft)) throw new Error('Draft is not complete');
   const { preferences } = draft;
@@ -28,7 +38,7 @@ export async function createOrder(draft: OrderDraft): Promise<string> {
     })
     .select('id')
     .single();
-  if (error) throw error;
+  if (error) throw new OrderRejectedError(toOrderRejection(error.message));
   return String(data.id);
 }
 
@@ -60,17 +70,18 @@ export function subscribeToOrder(id: string, onChange: (order: Order) => void): 
   };
 }
 
-/** Person A: the time-slot boxes admin has set up. Only future, active slots. */
-export async function listAvailableSlots(kind: TimeSlot['kind']): Promise<TimeSlot[]> {
-  const { data, error } = await supabase
-    .from('time_slots')
-    .select('id, kind, starts_at, ends_at')
-    .eq('kind', kind)
-    .eq('is_active', true)
-    .gt('starts_at', new Date().toISOString())
-    .order('starts_at');
+/**
+ * Person A: the time-slot boxes for the customer's area that still have room.
+ * For delivery, pass the chosen pickup slot so only slots after the processing time are returned.
+ */
+export async function listAvailableSlots(kind: TimeSlot['kind'], pickupSlotId?: string): Promise<AvailableSlot[]> {
+  const { data, error } = await supabase.rpc('available_slots', {
+    p_kind: kind,
+    ...(pickupSlotId ? { p_pickup_slot_id: pickupSlotId } : {}),
+  });
   if (error) throw error;
-  return data.map(parseTimeSlot);
+  if (!Array.isArray(data)) throw new Error('Expected a list of slots');
+  return data.map(parseAvailableSlot);
 }
 
 export async function getSlots(ids: string[]): Promise<TimeSlot[]> {

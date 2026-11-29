@@ -24,7 +24,7 @@ ADR 0003 punkt 1 sier at kundedata bare behandles av leverandører i EU/EØS. Su
 | Leverandør | Land | Data de ser | Formål |
 |---|---|---|---|
 | Supabase (Supabase Inc., USA), drift på AWS i Stockholm | Data lagres i EU | Navn, e-post, adresse, telefon, ordre og tidsvinduer | Database og innlogging |
-| Supabase Edge Functions, låst til Frankfurt (eu-central-1) | EU | Ordre-ID, kunde-ID, status og push-abonnementer (persondata) | Sende pushvarsler |
+| Supabase Edge Functions, låst til Frankfurt (eu-central-1) | EU | Ordre-ID, mottaker-ID, meldingstype og push-abonnementer (persondata) | Sende pushvarsler |
 | Nettleserens push-tjeneste (Apple, Google, Mozilla, Microsoft) | USA | Ingen persondata, bare generisk status | Pushvarsler (samme unntak som APNs/FCM i ADR 0003) |
 | Hosting av `web/` | Velges i oppgave B1 | Statiske filer, besøkendes IP-adresse | Levere appen. Legges inn her før første deploy |
 
@@ -34,8 +34,8 @@ ADR 0003 punkt 1 sier at kundedata bare behandles av leverandører i EU/EØS. Su
 3. **Underleverandører:** gå gjennom Supabase sin liste over underleverandører (blant annet AWS, proxy/CDN foran API-et, plattformlogger og e-post fra Auth). Noter i Drive hvilke som ser persondata og hvor.
 4. **Region:** Stockholm (eu-north-1), valgt 29. november. **Regionen kan ikke endres etter at prosjektet er opprettet.**
 5. **Edge Functions:** Supabase kan ikke låse Edge Functions til Stockholm, men kan låse dem til en annen region. Vi låser dem til **Frankfurt (eu-central-1)** med `x-region`-headeren (eller `forceFunctionRegion=eu-central-1` i URL-en) i hvert kall. Med fast region sender Supabase ikke kallet videre til en annen region, heller ikke ved driftsstans, så funksjonen kjører aldri utenfor EU. Funksjonen får likevel persondata, så:
-   - Den startes av en egen trigger med `pg_net`, ikke av standard Database Webhook (som sender hele raden). Kroppen er bare `{ order_id, customer_id, status }`.
-   - Den leser bare `push_subscriptions` for den ene kunden. **Aldri** navn, adresse, telefon eller tidsluker, selv om service role-nøkkelen gir tilgang.
+   - Den startes av en `pg_cron`-jobb som kaller den med `pg_net` hvert minutt, uten kropp. Den henter selv meldinger fra utboksen med `claim_notifications()`, og får bare `{ id, order_id, recipient_id, kind }`.
+   - Den leser bare `push_subscriptions` for mottakeren. **Aldri** navn, adresse, telefon eller tidsluker, selv om service role-nøkkelen gir tilgang.
    - Push-teksten er generisk (skillen `kundemeldinger`).
    - En funksjon som må se mer, krever en ny ADR.
 6. **Til da brukes bare testadresser.**
