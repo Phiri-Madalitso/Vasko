@@ -247,5 +247,23 @@ await expectErr('anon sees nothing', async () => {
   try { await db.query('select * from public.orders'); } finally { await db.exec('reset role'); }
 }, 'permission');
 
+// --- Driver stops (today_stops / stop_events) ------------------------------------------------
+const dsPickup = (await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('henting', now() + interval '2 hours', now() + interval '4 hours', '${area}') returning id`)).rows[0].id;
+const dsDelivery = (await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('levering', now() + interval '50 hours', now() + interval '52 hours', '${area}') returning id`)).rows[0].id;
+const orderDS = (await as(A, `insert into public.orders (wash_mode, pickup_slot_id, delivery_slot_id) values ('bruksanvisning','${dsPickup}','${dsDelivery}') returning id`)).rows[0].id;
+await as(ADM, `update public.orders set driver_id='${D}' where id='${orderDS}'`);
+
+await expectRows('today_stops returns own active stop', () => as(D, `select * from public.today_stops()`), 1);
+await expectRows('today_stops returns nothing for a different driver', () => as(D2, `select * from public.today_stops()`), 0);
+await expectRows('today_stops returns nothing for a customer', () => as(A, `select * from public.today_stops()`), 0);
+await as(D, `select public.set_order_status('${orderDS}', 'sett')`);
+await expectRows('stop_events returns events for own order', () => as(D, `select * from public.stop_events('${orderDS}')`), 2);
+await expectRows('stop_events returns nothing for another driver\'s order', () => as(D2, `select * from public.stop_events('${orderDS}')`), 0);
+await expectRows('admin can call stop_events on any order', () => as(ADM, `select * from public.stop_events('${orderDS}')`), 2);
+await as(ADM, `select public.set_order_status('${orderDS}', 'levert')`);
+await expectRows('today_stops excludes delivered orders', () => as(D, `select * from public.today_stops()`), 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
