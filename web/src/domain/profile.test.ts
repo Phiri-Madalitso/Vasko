@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAddress, initials, parseProfile } from './profile';
+import { canDrive, formatAddress, initials, parseProfile, parseRole } from './profile';
 
 describe('parseProfile', () => {
   it('reads the customer profile row', () => {
@@ -44,5 +44,26 @@ describe('formatAddress', () => {
 
   it('is null when no street is set', () => {
     expect(formatAddress({ address_line: null, postal_code: '4610' })).toBeNull();
+  });
+});
+
+describe('parseRole', () => {
+  it('accepts the three roles', () => {
+    expect(parseRole({ role: 'kunde' })).toBe('kunde');
+    expect(parseRole({ role: 'sjafor' })).toBe('sjafor');
+    expect(parseRole({ role: 'admin' })).toBe('admin');
+  });
+
+  it('rejects anything else', () => {
+    expect(() => parseRole({ role: 'superuser' })).toThrow();
+    expect(() => parseRole(null)).toThrow();
+  });
+});
+
+describe('canDrive', () => {
+  it('lets drivers and admins use the driver screens, since the founders do both in the pilot', () => {
+    expect(canDrive('sjafor')).toBe(true);
+    expect(canDrive('admin')).toBe(true);
+    expect(canDrive('kunde')).toBe(false);
   });
 });

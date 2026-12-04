@@ -1,5 +1,8 @@
 import type { TimeSlot } from './order';
 
+/** A slot or any other start and end, e.g. the window of a driver's stop. */
+export type TimeWindow = Pick<TimeSlot, 'startsAt' | 'endsAt'>;
+
 // Built from parts because ICU versions disagree on the period after the day ("1." vs "1").
 const dayParts = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Oslo' });
 const time = new Intl.DateTimeFormat('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Oslo' });
@@ -11,7 +14,7 @@ function formatDay(date: Date): string {
 }
 
 /** "tirsdag 1. desember, 17:00–19:00" */
-export function formatSlot(slot: TimeSlot): string {
+export function formatSlot(slot: TimeSlot | TimeWindow): string {
   return `${formatDay(slot.startsAt)}, ${time.format(slot.startsAt)}–${time.format(slot.endsAt)}`;
 }
 
@@ -32,7 +35,7 @@ function shortClock(date: Date): string {
 export type SlotParts = { weekday: string; date: string; hours: string };
 
 /** The three lines of a time box: "tir", "1. des", "17–19". */
-export function slotParts(slot: TimeSlot): SlotParts {
+export function slotParts(slot: TimeSlot | TimeWindow): SlotParts {
   const parts = shortParts.formatToParts(slot.startsAt);
   return {
     weekday: part(parts, 'weekday'),

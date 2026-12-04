@@ -1,0 +1,117 @@
+/* Driver screens. Same density as the customer side (vasko-design: pilot PWA exception). */
+
+.stop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vasko-space-md);
+  min-height: 48px;
+  padding: var(--vasko-space-md);
+  border-radius: var(--vasko-radius-xl);
+  background: var(--vasko-krem-lys);
+  box-shadow: var(--shadow-card);
+  color: var(--vasko-navy);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: box-shadow 200ms ease-out;
+}
+
+.stop-card:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+.stop-card__time {
+  min-width: 4.5rem;
+  font-family: var(--vasko-font-heading);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stop-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-xs);
+}
+
+.stop-card--later {
+  box-shadow: none;
+  border: 1px solid var(--vasko-linje);
+  background: transparent;
+}
+
+.stop-card--later .stop-card__time {
+  font-family: var(--vasko-font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.stop-later {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+  margin-top: var(--vasko-space-lg);
+}
+
+.stop-later h2 {
+  margin: 0;
+}
+
+.stop-later > .muted {
+  margin: 0 0 var(--vasko-space-sm);
+  font-size: 0.875rem;
+}
+
+.stop-detail p {
+  margin: 0;
+}
+
+.stop-action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.stop-action .muted {
+  margin: 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.stop-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.stop-detail .button-secondary {
+  text-align: center;
+  text-decoration: none;
+}
+
+.stop-card:active {
+  border-color: var(--vasko-navy);
+  box-shadow: inset 0 0 0 2px var(--vasko-navy);
+}
+
+/* At least 44x44 (vasko-design), with the phone in one hand. */
+.stop-logout {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  align-self: center;
+  margin-top: var(--vasko-space-xl);
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
