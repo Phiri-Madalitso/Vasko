@@ -21,6 +21,8 @@
   --vasko-rom-6: 64px;
 
   --vasko-radius: 8px;
+  --vasko-radius-lg: 14px;
+  --vasko-radius-xl: 20px;
 }
 
 * { box-sizing: border-box; }

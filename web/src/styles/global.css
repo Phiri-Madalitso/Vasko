@@ -1,5 +1,12 @@
 @import './tokens.css';
 
+/* Derived from tokens, so they follow any token change. */
+:root {
+  --surface-muted: color-mix(in srgb, var(--vasko-linje) 55%, var(--vasko-krem));
+  --shadow-card: 0 6px 18px color-mix(in srgb, var(--vasko-navy) 7%, transparent);
+  --shadow-raised: 0 14px 30px color-mix(in srgb, var(--vasko-navy) 22%, transparent);
+}
+
 *,
 *::before,
 *::after {
@@ -8,7 +15,7 @@
 
 body {
   margin: 0;
-  background: var(--vasko-krem-lys);
+  background: var(--vasko-krem);
   color: var(--vasko-navy);
   font-family: var(--vasko-font-body);
   font-size: 1rem;
@@ -20,7 +27,8 @@ h1,
 h2 {
   font-family: var(--vasko-font-heading);
   font-weight: 600;
-  margin: 0 0 var(--vasko-space-md);
+  line-height: 1.1;
+  margin: 0;
 }
 
 h1 {
@@ -31,34 +39,152 @@ h2 {
   font-size: 1.5rem;
 }
 
+p {
+  margin: 0;
+}
+
+/* Screen layout: header, optional progress, scrolling body, footer, optional bottom nav. */
 .screen {
   min-height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
-  padding: var(--vasko-space-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--vasko-space-lg);
 }
 
 .screen__header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--vasko-space-sm);
+  min-height: 58px;
+  padding: var(--vasko-space-sm) var(--vasko-space-md) var(--vasko-space-xs);
 }
 
-.logo-link {
-  color: inherit;
+.screen__header--plain {
+  display: flex;
+  padding-left: 20px;
+}
+
+.screen__header-end {
+  justify-self: end;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--vasko-tekst-dempet);
+}
+
+.back-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-right: var(--vasko-space-sm);
+  color: var(--vasko-navy);
+  font-weight: 500;
   text-decoration: none;
+}
+
+.screen__progress {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: var(--vasko-space-xs);
+  padding: 2px var(--vasko-space-md) var(--vasko-space-sm);
+}
+
+.screen__progress span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--vasko-linje);
+}
+
+.screen__progress span[data-done='true'] {
+  background: var(--vasko-navy);
 }
 
 .screen__body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--vasko-space-md);
+  gap: 14px;
+  padding: var(--vasko-space-sm) var(--vasko-space-md) 20px;
 }
 
+.screen__body--center {
+  justify-content: center;
+}
+
+.screen__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.screen__subtitle {
+  color: var(--vasko-tekst-dempet);
+  line-height: 1.45;
+}
+
+.screen__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+  padding: 10px var(--vasko-space-md) 14px;
+  border-top: 1px solid var(--vasko-linje);
+  background: var(--vasko-krem);
+}
+
+.screen__footer--with-nav {
+  position: static;
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Bottom navigation (Hjem, Reels, Profil). */
+.bottom-nav {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  padding: 2px var(--vasko-space-sm) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--vasko-linje);
+  background: var(--vasko-krem-lys);
+}
+
+.bottom-nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  color: var(--vasko-tekst-dempet);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bottom-nav a[aria-current='page'] {
+  color: var(--vasko-navy);
+  font-weight: 600;
+}
+
+.bottom-nav--dark {
+  border-top-color: color-mix(in srgb, var(--vasko-krem) 12%, transparent);
+  background: var(--vasko-navy);
+}
+
+.bottom-nav--dark a {
+  color: color-mix(in srgb, var(--vasko-krem) 70%, transparent);
+}
+
+.bottom-nav--dark a[aria-current='page'] {
+  color: var(--vasko-krem);
+}
+
+/* Building blocks. */
 .muted {
   color: var(--vasko-tekst-dempet);
   font-size: 0.875rem;
@@ -70,63 +196,177 @@ h2 {
 }
 
 .card {
-  background: var(--vasko-krem);
-  border: 1px solid var(--vasko-linje);
-  border-radius: var(--vasko-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: var(--vasko-space-md);
+  border-radius: var(--vasko-radius-xl);
+  background: var(--vasko-krem-lys);
+  box-shadow: var(--shadow-card);
 }
 
-.button-primary {
+.info-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--vasko-radius-lg);
+  background: var(--surface-muted);
+}
+
+.kicker {
+  color: var(--vasko-cognac);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.reassurance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vasko-space-sm);
+  color: var(--vasko-tekst-dempet);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--vasko-krem-lys);
+  color: var(--vasko-cognac);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.divider {
+  width: 48px;
+  height: 2px;
+  background: var(--vasko-cognac);
+}
+
+.button-primary,
+.button-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  min-height: 48px;
-  border: 0;
-  border-radius: var(--vasko-radius-md);
-  background: var(--vasko-navy);
-  color: var(--vasko-krem-lys);
-  font: 500 0.9375rem var(--vasko-font-body);
+  min-height: 54px;
+  padding: 10px 18px;
+  border: 2px solid var(--vasko-navy);
+  border-radius: var(--vasko-radius-lg);
+  font: 600 1.0625rem var(--vasko-font-body);
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
 }
 
+.button-primary {
+  background: var(--vasko-navy);
+  color: var(--vasko-krem);
+}
+
+.button-secondary {
+  background: var(--vasko-krem-lys);
+  color: var(--vasko-navy);
+}
+
 .button-primary:disabled {
-  opacity: 0.5;
+  opacity: 0.35;
   cursor: default;
 }
 
 .link {
-  color: var(--vasko-navy);
-  font-weight: 500;
+  color: var(--vasko-cognac);
+  font-weight: 600;
+  text-underline-offset: 3px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--vasko-space-xs);
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .field input {
-  min-height: 48px;
-  padding: 0 var(--vasko-space-md);
-  border: 1px solid var(--vasko-linje);
-  border-radius: var(--vasko-radius-md);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-lg);
   background: var(--vasko-krem-lys);
   color: var(--vasko-navy);
-  font: inherit;
+  font: 500 1.0625rem var(--vasko-font-body);
 }
 
 .logo {
   font-family: var(--vasko-font-heading);
   font-weight: 600;
-  font-size: 1.75rem;
+  font-size: 1.875rem;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
 }
 
 .logo span {
   color: var(--vasko-cognac);
 }
 
+.logo-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.skeleton {
+  border-radius: var(--vasko-radius-md);
+  background: var(--surface-muted);
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* Hidden visually, still read by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .button-primary:focus-visible,
+.button-secondary:focus-visible,
 .link:focus-visible,
+.back-link:focus-visible,
 .logo-link:focus-visible,
-.field input:focus-visible {
+.bottom-nav a:focus-visible,
+.field input:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--vasko-navy);
   outline-offset: 2px;
+}
+
+/* On navy surfaces the default ring would vanish. */
+.bottom-nav--dark a:focus-visible,
+.reel__play:focus-visible,
+.active-order:focus-visible {
+  outline-color: var(--vasko-krem);
 }

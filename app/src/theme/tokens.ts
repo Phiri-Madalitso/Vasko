@@ -28,6 +28,8 @@ export const spacing = {
 
 export const radius = {
   md: 8,
+  lg: 14,
+  xl: 20,
 } as const;
 
 export const theme = { colors, fonts, spacing, radius } as const;

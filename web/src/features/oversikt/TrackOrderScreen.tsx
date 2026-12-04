@@ -43,7 +43,7 @@ export function TrackOrderScreen() {
 
   if (validId === null || state.kind === 'not-found') {
     return (
-      <Screen title="Følg bestillingen" back="/">
+      <Screen title="Følg bestillingen" back="/" backLabel="Hjem">
         <p className="error" role="alert">
           Vi fant ikke bestillingen.
         </p>
@@ -53,7 +53,7 @@ export function TrackOrderScreen() {
 
   if (state.kind === 'loading') {
     return (
-      <Screen title="Følg bestillingen" back="/">
+      <Screen title="Følg bestillingen" back="/" backLabel="Hjem">
         <OverviewSkeleton />
       </Screen>
     );
@@ -63,7 +63,7 @@ export function TrackOrderScreen() {
 
   if (order.status === 'avbrutt') {
     return (
-      <Screen title="Bestillingen er avbrutt" back="/">
+      <Screen title="Bestillingen er avbrutt" back="/" backLabel="Hjem">
         <p className="muted overview-lead">Denne bestillingen blir ikke hentet.</p>
       </Screen>
     );
@@ -72,7 +72,7 @@ export function TrackOrderScreen() {
   const delivered = order.status === 'levert';
 
   return (
-    <Screen title={delivered ? 'Levert' : 'Følg bestillingen'} back="/">
+    <Screen title={delivered ? 'Levert' : 'Følg bestillingen'} back="/" backLabel="Hjem">
       {delivered ? (
         <p className="muted overview-lead">Vasko-boksen står ved døra. Rent, strøkent og brettet.</p>
       ) : (

@@ -42,10 +42,13 @@ App: last inn fontene med `@expo-google-fonts/cormorant-garamond` og `@expo-goog
 ## Avstand
 Skalaen er `xs 4 · sm 8 · md 16 · lg 24 · xl 40 · xxl 64`, og bare den skal brukes. Skjermkanten er `lg`, avstanden mellom seksjoner er `xl` og innholdet i et kort har `md`.
 
+**Unntak for pilot-PWA-en (`web/`):** kundesidene følger tettheten i prototypen fra `MS-V1-KundeSide`, med 16 px skjermkant og 14 px mellom kortene. Det er et bevisst valg for mobil, så ikke «rett» det tilbake uten å avtale det.
+
 ## Komponentprinsipper
 - **Én primærhandling per skjerm.** Den er navy og fyller bredden nederst. Sekundærhandlinger er tekstlenker.
-- **Knapper:** minst 48 pt høye, `radius.md`, tekst i Inter 500 og ingen skygge.
-- **Kort:** `cream`-flate, 1px `border`, ingen eller svært svak skygge.
+- **Knapper:** minst 48 pt høye, `radius.lg`, tekst i Inter 600 og ingen skygge.
+- **Kort:** `creamLight`-flate på `cream`-bakgrunn, `radius.xl` og en svært svak navy-skygge. Valgt kort får 2px navy-kant. Kortet for aktiv bestilling er unntaket: en navy flate med tekst i krem.
+- **Radius:** `md 8` for små elementer, `lg 14` for knapper og valgbokser, `xl 20` for kort.
 - **Ikoner:** tynne linjeikoner i én stil. Ingen emoji i UI-et.
 - **Tomtilstander og lasting:** en rolig setning og en skeleton. Aldri en spinner alene i mer enn ett sekund.
 - **Bevegelse:** korte, myke overganger (200–250 ms ease-out). Ingen sprett.

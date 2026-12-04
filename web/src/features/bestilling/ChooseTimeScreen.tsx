@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Screen } from '../../components/Screen';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { Icon } from '../../components/Icon';
 import { listAvailableSlots } from '../../data/orders';
-import { formatSlot } from '../../domain/format';
+import { formatSlot, slotParts } from '../../domain/format';
 import type { AvailableSlot } from '../../domain/order';
 import { useOrderDraft } from './orderDraft';
 import { rejectionMessage } from './submitting';
 import './bestilling.css';
 
-// Oppgave A2: vis tidslukene som bokser. Først listAvailableSlots('henting'), deretter
+// Oppgave A2: tidslukene som bokser. Først listAvailableSlots('henting'), deretter
 // listAvailableSlots('levering', pickupSlot.id). Databasen skjuler fulle luker, andre områder og
 // leveringer før behandlingstiden er over, så her trengs ingen egen filtrering.
-// Lagre med update({ pickupSlot, deliverySlot }). Bruk formatSlot() for teksten.
 export function ChooseTimeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,17 +58,24 @@ export function ChooseTimeScreen() {
     return () => { cancelled = true; };
   }, [pickupSlotId]);
 
+  const noPickupSlots = pickupSlots !== null && pickupSlots.length === 0;
+
   return (
     <Screen
-      title="Når passer det?"
+      title="Når henter og leverer vi?"
+      subtitle={noPickupSlots ? undefined : 'Du trenger ikke være hjemme. Vi henter posen ved døra.'}
       back="/bestill"
+      headerEnd="Steg 2 av 4"
+      progress={{ step: 2, total: 4 }}
       action={
-        <PrimaryButton
-          disabled={pickupSlot === null || deliverySlot === null}
-          onClick={() => navigate('/bestill/plassering')}
-        >
-          Neste
-        </PrimaryButton>
+        noPickupSlots ? undefined : (
+          <PrimaryButton
+            disabled={pickupSlot === null || deliverySlot === null}
+            onClick={() => navigate('/bestill/plassering')}
+          >
+            Velg sted for posen
+          </PrimaryButton>
+        )
       }
     >
       {redirectMessage && (
@@ -82,63 +89,113 @@ export function ChooseTimeScreen() {
         </p>
       )}
 
-      <div className="slot-section">
-        <h2>Henting</h2>
-        <SlotList
-          slots={pickupSlots}
-          selected={pickupSlot?.id ?? null}
-          onSelect={(slot) => update({ pickupSlot: slot, deliverySlot: null })}
-        />
-      </div>
-
-      {pickupSlot && (
-        <div className="slot-section">
-          <h2>Levering</h2>
-          <SlotList
-            slots={deliverySlots}
-            selected={deliverySlot?.id ?? null}
-            onSelect={(slot) => update({ deliverySlot: slot })}
-          />
+      {noPickupSlots ? (
+        <div className="card empty-card">
+          <span className="empty-card__icon">
+            <Icon name="calendar" size={28} />
+          </span>
+          <h2>Ingen ledige tider akkurat nå</h2>
+          <p className="muted">Alle hentetider er fulle. Vi legger ut nye tider hver uke, så prøv igjen om noen dager.</p>
         </div>
+      ) : (
+        <>
+          <section className="card" aria-labelledby="henting">
+            <StepHead number={1} id="henting" title="Henting" text="Velg en ledig tid." />
+            <SlotGrid
+              label="Hentetid"
+              slots={pickupSlots}
+              selected={pickupSlot?.id ?? null}
+              onSelect={(slot) => update({ pickupSlot: slot, deliverySlot: null })}
+            />
+          </section>
+
+          {pickupSlot && (
+            <section className="card" aria-labelledby="levering">
+              <StepHead number={2} id="levering" title="Levering" text="Tidligst er den første dagen du kan få klærne tilbake." />
+              <SlotGrid
+                label="Leveringstid"
+                slots={deliverySlots}
+                selected={deliverySlot?.id ?? null}
+                onSelect={(slot) => update({ deliverySlot: slot })}
+                markFirst
+              />
+            </section>
+          )}
+
+          {pickupSlot && deliverySlot && (
+            <div className="info-box chosen">
+              <p className="kicker">Du har valgt</p>
+              <p>
+                <b>Henting:</b> {formatSlot(pickupSlot)}
+                <br />
+                <b>Levering:</b> {formatSlot(deliverySlot)}
+              </p>
+            </div>
+          )}
+        </>
       )}
     </Screen>
   );
 }
 
-type SlotListProps = {
+function StepHead({ number, id, title, text }: { number: number; id: string; title: string; text: string }) {
+  return (
+    <div className="step-head">
+      <span className="step-head__number" aria-hidden="true">
+        {number}
+      </span>
+      <div>
+        <h2 id={id}>{title}</h2>
+        <p className="muted">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+type SlotGridProps = {
+  label: string;
   slots: AvailableSlot[] | null;
   selected: string | null;
   onSelect: (slot: AvailableSlot) => void;
+  markFirst?: boolean;
 };
 
-function SlotList({ slots, selected, onSelect }: SlotListProps) {
+function SlotGrid({ label, slots, selected, onSelect, markFirst = false }: SlotGridProps) {
   if (slots === null) {
     return (
-      <div className="slot-list">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="skeleton skeleton--line" />
+      <div className="box-grid slot-grid" role="status">
+        <span className="visually-hidden">Henter ledige tider</span>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="skeleton" style={{ height: 64 }} />
         ))}
       </div>
     );
   }
 
   if (slots.length === 0) {
-    return <p className="slot-empty">Ingen ledige tider akkurat nå. Vi åpner nye luker jevnlig.</p>;
+    return <p className="muted">Ingen ledige tider akkurat nå. Vi åpner nye tider jevnlig.</p>;
   }
 
   return (
-    <div className="slot-list" role="radiogroup">
-      {slots.map((slot) => (
-        <button
-          key={slot.id}
-          role="radio"
-          aria-checked={slot.id === selected}
-          className="slot-card"
-          onClick={() => onSelect(slot)}
-        >
-          {formatSlot(slot)}
-        </button>
-      ))}
+    <div className="box-grid slot-grid" role="radiogroup" aria-label={label}>
+      {slots.map((slot, index) => {
+        const parts = slotParts(slot);
+        return (
+          <button
+            key={slot.id}
+            role="radio"
+            aria-checked={slot.id === selected}
+            aria-label={`${formatSlot(slot)}${markFirst && index === 0 ? ', tidligst' : ''}`}
+            className="choice-box"
+            onClick={() => onSelect(slot)}
+          >
+            {markFirst && index === 0 && <span className="choice-box__badge">Tidligst</span>}
+            <small>{parts.weekday}</small>
+            <b>{parts.date}</b>
+            <small>{parts.hours}</small>
+          </button>
+        );
+      })}
     </div>
   );
 }

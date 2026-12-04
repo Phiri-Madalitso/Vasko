@@ -41,7 +41,7 @@ export function HomeScreen() {
 
   if (state.kind === 'loading') {
     return (
-      <Screen title="Din bestilling">
+      <Screen nav="hjem">
         <OverviewSkeleton />
       </Screen>
     );
@@ -51,6 +51,7 @@ export function HomeScreen() {
     return (
       <Screen
         title="Din bestilling"
+        nav="hjem"
         action={<PrimaryButton onClick={() => { setState({ kind: 'loading' }); setAttempt((a) => a + 1); }}>Prøv igjen</PrimaryButton>}
       >
         <p className="error" role="alert">
@@ -62,16 +63,35 @@ export function HomeScreen() {
 
   if (state.kind === 'empty') {
     return (
-      <Screen title="Tid til det som betyr noe" action={orderButton}>
-        <div className="overview-divider" aria-hidden="true" />
-        <p className="muted overview-lead">Du har ingen aktive bestillinger. Bestill henting, så tar vi oss av resten.</p>
+      <Screen nav="hjem" action={orderButton}>
+        <HeroImage />
+        <div className="overview-empty">
+          <h1>Tid til det som betyr noe</h1>
+          <div className="divider" aria-hidden="true" />
+          <p className="overview-lead">Du har ingen aktive bestillinger. Bestill henting, så tar vi oss av resten.</p>
+        </div>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Din bestilling" action={orderButton}>
+    <Screen nav="hjem" action={orderButton}>
+      <h1 className="visually-hidden">Din bestilling</h1>
       <ActiveOrderCard order={state.order} deliverySlot={state.deliverySlot} />
+      <article className="card welcome-post">
+        <p className="welcome-post__head">
+          <span className="welcome-post__avatar" aria-hidden="true">
+            V
+          </span>
+          <b>Vasko-teamet</b>
+        </p>
+        <HeroImage />
+        <p>Velkommen til piloten! Sett posen ved døra, så tar vi resten.</p>
+      </article>
     </Screen>
   );
+}
+
+function HeroImage() {
+  return <img className="hero" src="/hero.jpg" alt="Vasko-boks med nyvasket, brettet tøy ved inngangsdøra" />;
 }
