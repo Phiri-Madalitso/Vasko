@@ -22,9 +22,20 @@ const SECRET_PATTERNS = [
   [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, 'JWT'],
   [/(?:Password|Pwd)=(?!;|\s|"|$)[^;\s"']{6,}/i, 'passord i connection string'],
   [/(?:secret|password|passord|api[_-]?key|client[_-]?secret|subscription[_-]?key|token|nokkel|nøkkel)["']?\s*[:=]\s*["'][A-Za-z0-9/+_\-=]{16,}["']/i, 'hardkodet hemmelighet'],
-  [/^\s*[A-Z0-9_]*(?:SECRET|PASSWORD|PASSORD|TOKEN|API_KEY|NOKKEL)[A-Z0-9_]*\s*=\s*(?!\$)\S{8,}/m, 'hemmelighet i env-format'],
+  [envSecretPattern(), 'hemmelighet i env-format'],
 ];
 const PLACEHOLDER = /example|eksempel|dummy|fake|falsk|placeholder|changeme|test|xxxx|<[^>]+>/i;
+
+// NAME=value as in .env files, shell commands and compose files. At line start spaces around `=` are allowed;
+// mid-line there are none (shell syntax), which keeps code like `const MAX_TOKEN = 5` from matching.
+// The lookbehind instead of a delimiter list also catches `sh -c "X_TOKEN=..."` and `- "DB_PASSWORD=..."`.
+// The value is captured on its own so the placeholder check never looks at the name (`TEST_API_TOKEN`).
+// `$VAR` and `"$VAR"` are references, not secrets; inside single quotes `$` is literal, so `'$...'` is checked.
+function envSecretPattern() {
+  const name = String.raw`(?:export\s+)?[A-Z0-9_]*(?:SECRET|PASSWORD|PASSORD|TOKEN|API_KEY|NOKKEL)[A-Z0-9_]*`;
+  const value = String.raw`(?!"?\$)["']?([^\s"'\x60;&|)]{8,})`;
+  return new RegExp(String.raw`(?:^[ \t]*${name}[ \t]*=[ \t]*|(?<![A-Za-z0-9_.$])${name}=)${value}`, 'm');
+}
 
 function block(reason) {
   process.stderr.write(
@@ -43,8 +54,11 @@ function checkEnvPath(path) {
 function scanSecrets(text, where) {
   if (!text) return;
   for (const [pattern, label] of SECRET_PATTERNS) {
-    const match = text.match(pattern);
-    if (match && !PLACEHOLDER.test(match[0])) block(`${label} funnet i ${where}`);
+    // Check every match: a placeholder early in the text must not hide a real secret later on.
+    const all = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+    for (const match of text.matchAll(all)) {
+      if (!PLACEHOLDER.test(match[1] ?? match[0])) block(`${label} funnet i ${where}`);
+    }
   }
 }
 
