@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { Screen } from '../../components/Screen';
-import { getOrder, getSlots, isOrderId, subscribeToOrder } from '../../data/orders';
+import { getMyOrder, getSlots, isOrderId, subscribeToOrder } from '../../data/orders';
 import type { Order, TimeSlot } from '../../domain/order';
 import { formatSlot } from '../../domain/format';
 import { trackingSteps } from './overview';
@@ -23,14 +23,15 @@ export function TrackOrderScreen() {
     if (validId === null) return;
     let cancelled = false;
     const load = async (): Promise<State> => {
-      const order = await getOrder(validId);
+      const order = await getMyOrder(validId);
       const slots = await getSlots([order.pickupSlotId, order.deliverySlotId]);
       const find = (slotId: string) => slots.find((s) => s.id === slotId) ?? null;
       return { kind: 'ready', order, pickup: find(order.pickupSlotId), delivery: find(order.deliverySlotId) };
     };
     load()
       .then((next) => !cancelled && setState(next))
-      // RLS returns no row for someone else's order, so "not found" covers both cases without revealing which.
+      // Someone else's order gives no row (getMyOrder filters on the caller), so "not found" covers both
+      // cases without revealing which.
       .catch(() => !cancelled && setState({ kind: 'not-found' }));
     const unsubscribe = subscribeToOrder(validId, (order) => {
       if (!cancelled) setState((prev) => (prev.kind === 'ready' ? { ...prev, order } : prev));

@@ -58,9 +58,17 @@ export async function listMyOrders(): Promise<Order[]> {
   return data.map(parseOrder);
 }
 
-export async function getOrder(id: string): Promise<Order> {
+/** Person B: "Følg bestillingen". Filters on the caller for the same reason as listMyOrders. */
+export async function getMyOrder(id: string): Promise<Order> {
   if (!isOrderId(id)) throw new Error('Invalid order id');
-  const { data, error } = await supabase.from('orders').select(ORDER_COLUMNS).eq('id', id).single();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .eq('id', id)
+    .eq('customer_id', auth.user.id)
+    .single();
   if (error) throw error;
   return parseOrder(data);
 }
