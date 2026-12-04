@@ -1,0 +1,66 @@
+/* Login, after the customer-side prototype. Only tokens. */
+.login {
+  justify-content: center;
+  gap: 14px;
+  padding: var(--vasko-space-lg) var(--vasko-space-md);
+}
+
+.login__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--vasko-space-sm);
+  padding-bottom: var(--vasko-space-sm);
+  text-align: center;
+}
+
+.login__logo {
+  font-family: var(--vasko-font-heading);
+  font-size: 3.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+.login__logo span {
+  color: var(--vasko-cognac);
+}
+
+.login__slogan {
+  color: var(--vasko-cognac);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+
+.login__form {
+  gap: 14px;
+  padding: 20px;
+}
+
+.login__form h1 {
+  font-size: 1.75rem;
+}
+
+.login__password {
+  position: relative;
+  display: block;
+}
+
+.login__password input {
+  padding-right: 64px;
+}
+
+.login__password button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 56px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--vasko-radius-md);
+  background: none;
+  color: var(--vasko-cognac);
+  font: 600 0.875rem var(--vasko-font-body);
+  cursor: pointer;
+}
