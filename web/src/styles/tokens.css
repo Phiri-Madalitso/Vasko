@@ -3,6 +3,7 @@
 :root {
   --vasko-navy: #1f2e4a;
   --vasko-cognac: #8b5e3c;
+  --vasko-cognac-lys: #c8946a; /* cognac on navy: about 5.2:1 */
   --vasko-krem: #f6f1e8;
   --vasko-krem-lys: #fffdf8;
   --vasko-tekst-dempet: #5c6577;

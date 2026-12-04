@@ -12,6 +12,7 @@ Følelsen er hotellservice hjemme: rolig, luftig og eksklusiv. Når du er i tvil
 |---|---|---|---|
 | Navy | `colors.navy` | `--vasko-navy` | `#1F2E4A` |
 | Cognac | `colors.cognac` | `--vasko-cognac` | `#8B5E3C` |
+| Cognac lys | `colors.cognacLight` | `--vasko-cognac-lys` | `#C8946A` |
 | Krem | `colors.cream` | `--vasko-krem` | `#F6F1E8` |
 | Krem lys | `colors.creamLight` | `--vasko-krem-lys` | `#FFFDF8` |
 | Dempet tekst | `colors.textMuted` | `--vasko-tekst-dempet` | `#5C6577` |
@@ -22,7 +23,7 @@ Følelsen er hotellservice hjemme: rolig, luftig og eksklusiv. Når du er i tvil
 
 ## Bruk av farger
 - Bakgrunnen er `creamLight`, kort og seksjoner er `cream`, tekst og primærknapper er `navy`.
-- **Cognac er aksent, ca. 3:1 navy mot cognac:** «o» i logoen, en tynn linje, et aktivt ikon eller en liten detalj. Aldri store flater, aldri primærknapp og aldri brødtekst.
+- **Cognac er aksent, ca. 3:1 navy mot cognac:** «o» i logoen, en tynn linje, et aktivt ikon eller en liten detalj. Aldri store flater, aldri primærknapp og aldri brødtekst. På navy bruker du cognac lys, fordi vanlig cognac har for lav kontrast der.
 - Feilfargen brukes bare på feilmeldinger, og alltid sammen med tekst (aldri bare farge).
 - Kontrast: tekst skal oppfylle WCAG AA (4.5:1). Navy på krem gjør det.
 
