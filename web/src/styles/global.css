@@ -370,3 +370,38 @@ button:focus-visible {
 .active-order:focus-visible {
   outline-color: var(--vasko-krem);
 }
+
+/* Admin ↔ driver switch (components/RoleSwitch.tsx), only shown to admins. */
+.role-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--vasko-linje);
+  border-radius: 999px;
+  background: var(--vasko-krem-lys);
+}
+
+.role-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--vasko-space-md);
+  border-radius: 999px;
+  color: var(--vasko-navy);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.role-switch a[aria-current='page'] {
+  background: var(--vasko-navy);
+  color: var(--vasko-krem);
+}
+
+.role-switch a:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 2px;
+}
+
+.role-switch a[aria-current='page']:focus-visible {
+  outline-color: var(--vasko-cognac-lys);
+}

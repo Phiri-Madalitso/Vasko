@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Screen } from '../../components/Screen';
+import { RoleSwitch } from '../../components/RoleSwitch';
 import { listMyStops, subscribeToMyStops } from '../../data/driver';
 import { signOut } from '../../data/profile';
 import { splitStops, stopWindow, taskOf } from '../../domain/driver';
 import type { DriverStop } from '../../domain/driver';
 import { slotParts } from '../../domain/format';
 import { useSession } from '../innlogging/useSession';
+import { useMyRole } from '../innlogging/useMyRole';
 import './sjafor.css';
 
 /** Today's route for the signed-in driver (or admin, who also drives in the pilot). */
 export function StopsScreen() {
   const navigate = useNavigate();
   const session = useSession();
+  const role = useMyRole();
   const uid = session?.user.id ?? null;
   const [stops, setStops] = useState<DriverStop[] | null>(null);
   const [error, setError] = useState(false);
@@ -51,6 +54,7 @@ export function StopsScreen() {
   return (
     <Screen
       title="Dagens rute"
+      headerEnd={role === 'admin' ? <RoleSwitch current="sjafor" /> : undefined}
       subtitle={stops === null ? undefined : today.length === 0 ? 'Ingen flere stopp i dag.' : `${today.length} stopp i dag`}
     >
       {error && (
