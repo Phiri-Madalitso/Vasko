@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { LoginScreen } from './features/innlogging/LoginScreen';
 import { RequireAuth } from './features/innlogging/RequireAuth';
 import { RequireDriver } from './features/innlogging/RequireDriver';
+import { RequireAdmin } from './features/innlogging/RequireAdmin';
 import { RoleHome } from './features/innlogging/RoleHome';
 import { OrderDraftLayout } from './features/bestilling/OrderDraftLayout';
 import { ChooseWashScreen } from './features/bestilling/ChooseWashScreen';
@@ -14,12 +15,17 @@ import { ProfileScreen } from './features/profil/ProfileScreen';
 import { ReelsScreen } from './features/reels/ReelsScreen';
 import { StopsScreen } from './features/sjafor/StopsScreen';
 import { StopScreen } from './features/sjafor/StopScreen';
+import { AdminLayout } from './features/admin/AdminLayout';
+import { OverviewScreen } from './features/admin/OverviewScreen';
+import { OrdersScreen } from './features/admin/OrdersScreen';
+import { OrderScreen } from './features/admin/OrderScreen';
 
 // Routes are the seam between the two halves:
 //   /bestill/*  → person A (order flow)
 //   /, /ordre/* → person B (home and tracking)
 //   /reels, /profil → bottom navigation
 //   /sjafor/*   → drivers and admins (the founders do both in the pilot)
+//   /admin/*    → admins
 export function App() {
   return (
     <BrowserRouter>
@@ -40,6 +46,13 @@ export function App() {
           <Route element={<RequireDriver />}>
             <Route path="/sjafor" element={<StopsScreen />} />
             <Route path="/sjafor/stopp/:id" element={<StopScreen />} />
+          </Route>
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<OverviewScreen />} />
+              <Route path="ordre" element={<OrdersScreen />} />
+              <Route path="ordre/:id" element={<OrderScreen />} />
+            </Route>
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

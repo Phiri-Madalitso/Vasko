@@ -307,5 +307,61 @@ await expectRows('admin sees own stops in today_stops', () => as(ADM, `select id
 await expectRows('driver no longer sees a stop reassigned to admin', () => as(D, `select id from public.today_stops() where id='${orderLater}'`), 0);
 await expectErr('admin still cannot assign a customer as driver', () => as(ADM, `update public.orders set driver_id='${A}' where id='${orderLater}'`), 'assignee_not_driver');
 
+// --- Admin overview and orders ------------------------------------------------------------------
+for (const [who, uid] of [['driver', D], ['customer', A]]) {
+  await expectRows(`${who} gets nothing from admin_day_counts`, () => as(uid, `select * from public.admin_day_counts()`), 0);
+  await expectRows(`${who} gets nothing from admin_orders`, () => as(uid, `select * from public.admin_orders('alle')`), 0);
+  await expectRows(`${who} gets nothing from admin_order`, () => as(uid, `select * from public.admin_order('${orderToday}')`), 0);
+  await expectRows(`${who} gets nothing from admin_drivers`, () => as(uid, `select * from public.admin_drivers()`), 0);
+}
+await expectErr('anon cannot call admin_orders', async () => {
+  await db.exec('set role anon');
+  try { await db.query(`select * from public.admin_orders()`); } finally { await db.exec('reset role'); }
+}, 'permission');
+
+const counts = (await expectOk('admin gets day counts', () => as(ADM, `select * from public.admin_day_counts()`)))?.rows[0];
+const unassignedTruth = (await db.query(`select count(*)::int as n from public.orders where driver_id is null and status not in ('levert','avbrutt')`)).rows[0].n;
+if (counts && counts.unassigned === unassignedTruth && counts.pickups >= 1) ok('day counts match the orders');
+else bad('day counts match the orders', JSON.stringify({ counts, unassignedTruth }));
+
+const openRows = (await as(ADM, `select status from public.admin_orders()`)).rows;
+if (openRows.length > 0 && openRows.every((r) => r.status !== 'levert' && r.status !== 'avbrutt')) ok('admin_orders defaults to open orders');
+else bad('admin_orders defaults to open orders', JSON.stringify(openRows));
+const noDriverRows = (await as(ADM, `select driver_id from public.admin_orders('uten_sjafor')`)).rows;
+if (noDriverRows.length === unassignedTruth && noDriverRows.every((r) => r.driver_id === null)) ok('uten_sjafor lists exactly the unassigned open orders');
+else bad('uten_sjafor lists exactly the unassigned open orders', `${noDriverRows.length} vs ${unassignedTruth}`);
+const searchRows = (await as(ADM, `select customer_name from public.admin_orders('alle', null, 'kunde e')`)).rows;
+if (searchRows.length >= 2 && searchRows.every((r) => r.customer_name === 'Kunde E')) ok('search finds a customer by name, case-insensitive');
+else bad('search finds a customer by name, case-insensitive', JSON.stringify(searchRows));
+const listColumns = (await as(ADM, `select * from public.admin_orders('alle') limit 1`)).fields.map((f) => f.name);
+if (!listColumns.includes('address_line') && !listColumns.includes('phone')) ok('order list leaves out address and phone (data minimisation)');
+else bad('order list leaves out address and phone (data minimisation)', listColumns.join(','));
+
+const page1 = (await as(ADM, `select id, pickup_starts_at from public.admin_orders('alle', null, null, null, null, 2)`)).rows;
+const last = page1.at(-1);
+const page2 = last ? (await as(ADM, `select id from public.admin_orders('alle', null, null, '${last.pickup_starts_at.toISOString()}', '${last.id}', 2)`)).rows : [];
+if (page1.length === 2 && page2.length > 0 && !page2.some((r) => page1.some((p) => p.id === r.id))) ok('admin_orders pages without repeating rows');
+else bad('admin_orders pages without repeating rows', JSON.stringify({ page1, page2 }));
+
+await expectRows('admin_order shows address and driver for one order', () => as(ADM, `select 1 from public.admin_order('${orderToday}')
+  where address_line = 'Testveien 5' and driver_name = 'Sjåfør 1' and wash_mode = 'bruksanvisning'`), 1);
+
+const drivers = (await expectOk('admin lists drivers', () => as(ADM, `select id, role, open_orders from public.admin_drivers()`)))?.rows ?? [];
+const ids = drivers.map((r) => r.id);
+if ([D, D2, ADM].every((x) => ids.includes(x)) && !ids.includes(A) && (drivers.find((r) => r.id === D)?.open_orders ?? 0) >= 1) {
+  ok('admin_drivers lists drivers and admins with open orders, not customers');
+} else bad('admin_drivers lists drivers and admins with open orders, not customers', JSON.stringify(drivers));
+
+await expectOk('admin unassigns a driver', () => as(ADM, `update public.orders set driver_id = null where id='${orderToday}'`));
+await expectRows('unassigned order shows up under uten_sjafor', () => as(ADM, `select id from public.admin_orders('uten_sjafor') where id='${orderToday}'`), 1);
+
+const halfCursor = (await as(ADM, `select id from public.admin_orders('alle', null, null, '${new Date('2100-01-01').toISOString()}', null, 100)`)).rows;
+const allRows = (await as(ADM, `select id from public.admin_orders('alle', null, null, null, null, 100)`)).rows;
+if (halfCursor.length === allRows.length) ok('admin_orders treats half a cursor as no cursor');
+else bad('admin_orders treats half a cursor as no cursor', `${halfCursor.length} vs ${allRows.length}`);
+await expectRows('admin_orders handles a very long search', () => as(ADM, `select id from public.admin_orders('alle', null, '${'kunde e'.padEnd(80, ' ')}${'x'.repeat(5000)}')`), 0);
+await expectOk('admin cancels the order', () => as(ADM, setStatus(orderToday, 'avbrutt')));
+await expectErr('admin cannot assign a driver to a cancelled order', () => as(ADM, `update public.orders set driver_id='${D}' where id='${orderToday}'`), 'order_closed');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
