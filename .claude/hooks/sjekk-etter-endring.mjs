@@ -28,8 +28,16 @@ const stateDir = join(root, '.claude', '.state');
 mkdirSync(stateDir, { recursive: true });
 writeFileSync(join(stateDir, `endret-${area}`), new Date().toISOString());
 
+const missingTools = new Set();
+
+// A missing tool is a machine setup problem Claude cannot fix, so it is reported to the user instead of blocking.
 function run(cmd, args, cwd) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout: 120_000 });
+  if (r.error?.code === 'ENOENT') {
+    missingTools.add(cmd);
+    return { ok: true, out: '' };
+  }
+  if (r.error) return { ok: false, out: `${cmd} kunne ikke kjøres: ${r.error.message}` };
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
 }
 
@@ -56,8 +64,24 @@ if (area === 'web' && /\.(ts|tsx)$/.test(rel)) {
   if (!lint.ok) failures.push(`oxlint feilet:\n${lint.out}`);
 }
 
+const missingNote = missingTools.size
+  ? `⚠️ ${[...missingTools].join(', ')} er ikke installert, så sjekkene for ${rel} ble hoppet over.`
+  : '';
+
 if (failures.length) {
-  process.stderr.write(`${failures.join('\n\n').slice(0, 8000)}\n`);
+  process.stderr.write(`${[...failures, missingNote].filter(Boolean).join('\n\n').slice(0, 8000)}\n`);
   process.exit(2);
+}
+// systemMessage reaches the user; additionalContext reaches Claude, so it cannot report the checks as passed.
+if (missingNote) {
+  console.log(
+    JSON.stringify({
+      systemMessage: missingNote,
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: `${missingNote} Ikke si at formatering, lint eller tester er grønne for denne filen. Nevn det i svaret til brukeren.`,
+      },
+    }),
+  );
 }
 process.exit(0);

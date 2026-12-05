@@ -17,20 +17,32 @@ const suites = [
 ];
 
 const failures = [];
+const missing = [];
 for (const s of suites) {
   const marker = join(stateDir, `endret-${s.area}`);
   if (!existsSync(marker)) continue;
   const r = spawnSync(s.cmd, s.args, { cwd: s.cwd, encoding: 'utf8', timeout: 300_000 });
-  if (r.status === 0) rmSync(marker);
-  else failures.push(`${s.area}: \`${s.cmd} ${s.args.join(' ')}\` feilet:\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().slice(-4000)}`);
+  // Claude cannot install a missing tool, so warn the user and keep the marker until the tests can run.
+  if (r.error?.code === 'ENOENT') missing.push(`${s.area} (${s.cmd} er ikke installert)`);
+  else if (r.status === 0) rmSync(marker);
+  else {
+    const out = r.error ? `${s.cmd} kunne ikke kjøres: ${r.error.message}` : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
+    failures.push(`${s.area}: \`${s.cmd} ${s.args.join(' ')}\` feilet:\n${out.slice(-4000)}`);
+  }
 }
 
-if (!failures.length) process.exit(0);
+const missingNote = missing.length ? `⚠️ Testene ble ikke kjørt for ${missing.join(', ')}.` : '';
 
-const reason = `Testene feiler. Rett feilene før du avslutter.\n\n${failures.join('\n\n')}`;
+if (!failures.length) {
+  if (missingNote) console.log(JSON.stringify({ systemMessage: missingNote }));
+  process.exit(0);
+}
+
+const reason = [`Testene feiler. Rett feilene før du avslutter.`, ...failures, missingNote].filter(Boolean).join('\n\n');
 if (input.stop_hook_active) {
   // Har allerede blokkert én gang. Ikke gå i løkke; varsle brukeren i stedet.
-  console.log(JSON.stringify({ systemMessage: `⚠️ Testene feiler fortsatt (${failures.length} område). Kjør dotnet test / npm test manuelt.` }));
+  const stillFailing = `⚠️ Testene feiler fortsatt (${failures.length} område). Kjør dotnet test / npm test manuelt.`;
+  console.log(JSON.stringify({ systemMessage: [stillFailing, missingNote].filter(Boolean).join(' ') }));
 } else {
   console.log(JSON.stringify({ decision: 'block', reason }));
 }
