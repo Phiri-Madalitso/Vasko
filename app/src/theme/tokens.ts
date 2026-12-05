@@ -2,6 +2,7 @@
 export const colors = {
   navy: '#1F2E4A',
   cognac: '#8B5E3C',
+  cognacLight: '#C8946A',
   cream: '#F6F1E8',
   creamLight: '#FFFDF8',
   text: '#1F2E4A',
@@ -27,6 +28,8 @@ export const spacing = {
 
 export const radius = {
   md: 8,
+  lg: 14,
+  xl: 20,
 } as const;
 
 export const theme = { colors, fonts, spacing, radius } as const;

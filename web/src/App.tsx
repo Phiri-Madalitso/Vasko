@@ -9,10 +9,13 @@ import { SummaryScreen } from './features/bestilling/SummaryScreen';
 import { SubmittingScreen } from './features/bestilling/SubmittingScreen';
 import { HomeScreen } from './features/oversikt/HomeScreen';
 import { TrackOrderScreen } from './features/oversikt/TrackOrderScreen';
+import { ProfileScreen } from './features/profil/ProfileScreen';
+import { ReelsScreen } from './features/reels/ReelsScreen';
 
 // Routes are the seam between the two halves:
 //   /bestill/*  → person A (order flow)
 //   /, /ordre/* → person B (home and tracking)
+//   /reels, /profil → bottom navigation
 export function App() {
   return (
     <BrowserRouter>
@@ -21,6 +24,8 @@ export function App() {
         <Route element={<RequireAuth />}>
           <Route path="/" element={<HomeScreen />} />
           <Route path="/ordre/:id" element={<TrackOrderScreen />} />
+          <Route path="/reels" element={<ReelsScreen />} />
+          <Route path="/profil" element={<ProfileScreen />} />
           <Route path="/bestill" element={<OrderDraftLayout />}>
             <Route index element={<ChooseWashScreen />} />
             <Route path="tid" element={<ChooseTimeScreen />} />

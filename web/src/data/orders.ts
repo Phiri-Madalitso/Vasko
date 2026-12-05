@@ -42,16 +42,33 @@ export async function createOrder(draft: OrderDraft): Promise<string> {
   return String(data.id);
 }
 
-/** Person B: the home screen. RLS only returns the logged-in customer's orders. */
+/**
+ * Person B: the home screen. Filters on the caller explicitly, because RLS also lets
+ * admins and drivers read other customers' orders, which must never show as "Din bestilling".
+ */
 export async function listMyOrders(): Promise<Order[]> {
-  const { data, error } = await supabase.from('orders').select(ORDER_COLUMNS).order('created_at', { ascending: false });
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .eq('customer_id', auth.user.id)
+    .order('created_at', { ascending: false });
   if (error) throw error;
   return data.map(parseOrder);
 }
 
-export async function getOrder(id: string): Promise<Order> {
+/** Person B: "Følg bestillingen". Filters on the caller for the same reason as listMyOrders. */
+export async function getMyOrder(id: string): Promise<Order> {
   if (!isOrderId(id)) throw new Error('Invalid order id');
-  const { data, error } = await supabase.from('orders').select(ORDER_COLUMNS).eq('id', id).single();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .eq('id', id)
+    .eq('customer_id', auth.user.id)
+    .single();
   if (error) throw error;
   return parseOrder(data);
 }

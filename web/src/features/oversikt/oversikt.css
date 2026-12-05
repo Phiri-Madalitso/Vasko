@@ -1,0 +1,233 @@
+/* Home and tracking (B2, B3), after the customer-side prototype. Only var(--vasko-*) tokens, no hex values. */
+
+.overview-lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.overview-lead p {
+  margin: 0;
+}
+
+.hero {
+  display: block;
+  width: 100%;
+  height: 300px;
+  object-fit: cover;
+  object-position: 66% 50%;
+  border-radius: var(--vasko-radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+
+.overview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  text-align: center;
+}
+
+.overview-empty .overview-lead {
+  color: var(--vasko-tekst-dempet);
+}
+
+.welcome-post {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.welcome-post__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.welcome-post__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--vasko-navy);
+  color: var(--vasko-krem);
+  font-family: var(--vasko-font-heading);
+  font-size: 1.125rem;
+}
+
+.welcome-post .hero {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.welcome-post > p:last-child {
+  padding: 12px 14px 14px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.overview-skeleton {
+  height: 200px;
+  border-radius: var(--vasko-radius-xl);
+  background: var(--surface-muted);
+}
+
+/* B2: active order card */
+.active-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-md);
+  padding: var(--vasko-space-lg) 20px 18px;
+  border-radius: var(--vasko-radius-xl);
+  background: var(--vasko-navy);
+  box-shadow: var(--shadow-raised);
+  color: var(--vasko-krem);
+  text-decoration: none;
+}
+
+.active-order:focus-visible {
+  outline: 2px solid var(--vasko-navy);
+  outline-offset: 3px;
+}
+
+.active-order__top,
+.active-order__bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--vasko-space-md);
+  font-size: 0.875rem;
+}
+
+.active-order__kicker {
+  color: var(--vasko-cognac-lys);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.active-order__status {
+  margin: 0;
+  font-family: var(--vasko-font-heading);
+  font-weight: 600;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.active-order__progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.active-order__progress span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--vasko-krem);
+  opacity: 0.22;
+}
+
+.active-order__progress span[data-state='done'] {
+  opacity: 1;
+}
+
+.active-order__progress span[data-state='current'] {
+  background: var(--vasko-cognac-lys);
+  opacity: 1;
+}
+
+.active-order__bottom {
+  align-items: flex-end;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--vasko-krem) 18%, transparent);
+}
+
+.active-order__caption {
+  margin: 0;
+}
+
+.active-order__when {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.active-order__follow {
+  margin-left: auto;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* B3: vertical steps */
+.tracking-steps {
+  margin: 0;
+  padding: 18px var(--vasko-space-md) var(--vasko-space-sm);
+  list-style: none;
+  background: var(--vasko-krem-lys);
+  border-radius: var(--vasko-radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.tracking-steps li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  min-height: 52px;
+}
+
+/* The connecting line between dots. */
+.tracking-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 28px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--vasko-linje);
+}
+
+.tracking-steps li[data-state='done']:not(:last-child)::after {
+  background: var(--vasko-navy);
+}
+
+.tracking-steps__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--vasko-linje);
+  background: var(--vasko-krem-lys);
+}
+
+.tracking-steps li[data-state='done'] .tracking-steps__dot {
+  border-color: var(--vasko-navy);
+  background: var(--vasko-navy);
+}
+
+.tracking-steps li[data-state='current'] .tracking-steps__dot {
+  border: 4px solid var(--vasko-cognac);
+}
+
+.tracking-steps__label {
+  padding-top: 1px;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.tracking-steps li[data-state='todo'] .tracking-steps__label {
+  color: var(--vasko-tekst-dempet);
+}
+
+.tracking-steps li[data-state='current'] .tracking-steps__label {
+  font-weight: 600;
+}
+
+.tracking-steps__now {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--vasko-tekst-dempet);
+}
