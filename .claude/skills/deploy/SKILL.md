@@ -11,6 +11,7 @@ PR → ci.yml (bygg, tester, lint, gitleaks) → merge til main
    → deploy.yml: docker build → push rg.fr-par.scw.cloud/<namespace>/vasko-server:<git-sha>
    → kjør EF-migreringer (bundle) → oppdater container til ny tag → helsesjekk /health
 ```
+- **Under piloten startes Deploy bare manuelt** (Actions → Deploy → Run workflow), fordi `server/` ikke har en skyleverandør ennå (ADR 0004). Legg tilbake `push` til `main` i `deploy.yml` når leverandøren er valgt og hemmelighetene ligger i `production`.
 - Deploy skjer **kun** fra `main`, via GitHub Actions. Aldri fra en utviklermaskin (`scw` er nektet i `.claude/settings.json`).
 - Region `fr-par`. Bildet tagges med commit-SHA, aldri bare `latest`.
 

@@ -1,8 +1,9 @@
 name: Deploy
 
+# Manual only while the pilot runs on Supabase (ADR 0004): server/ has no cloud provider yet, so an
+# automatic run on every merge to main could only fail. Put back `push: branches: [main]` once the
+# provider is chosen and its secrets are in the `production` environment.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       image_tag:
