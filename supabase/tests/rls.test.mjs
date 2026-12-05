@@ -92,6 +92,9 @@ await expectErr('kunde cannot create areas', () => as(A, `insert into public.are
 await expectOk('kunde can correct own phone', () => as(B, `update public.profiles set phone = '+47 11111111' where id = '${B}'`));
 await expectErr('kunde cannot change own role', () => as(B, `update public.profiles set role = 'admin' where id = '${B}'`), 'permission');
 await expectRows('kunde cannot change someone else', () => as(B, `update public.profiles set phone = '+47 22222222' where id = '${A}' returning id`), 0);
+// The postal code decides the area (my_area), and with it which slots a customer may book.
+await expectErr('kunde cannot change own postal code', () => as(B, `update public.profiles set postal_code = '9999' where id = '${B}'`), 'permission');
+await expectOk('kunde can still correct own address', () => as(B, `update public.profiles set address_line = 'Testveien 2B' where id = '${B}'`));
 await expectRows('kunde cannot read settings', () => as(A, `select * from public.app_settings`), 0);
 
 // --- Time slots ------------------------------------------------------------------------
@@ -264,6 +267,45 @@ await expectRows('stop_events returns nothing for another driver\'s order', () =
 await expectRows('admin can call stop_events on any order', () => as(ADM, `select * from public.stop_events('${orderDS}')`), 2);
 await as(ADM, `select public.set_order_status('${orderDS}', 'levert')`);
 await expectRows('today_stops excludes delivered orders', () => as(D, `select * from public.today_stops()`), 0);
+
+// --- Driver sees personal data only for today's stops (sikkerhet.md §1) ------------------------
+// Slots are created in the future (orders require that) and then moved by admin, so the test
+// does not depend on the time of day it runs at.
+const slotPair = async (pickupOffset, deliveryOffset) => {
+  const make = async (kind, offset) => (await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+    ('${kind}', now() + interval '${offset}', now() + interval '${offset}' + interval '2 hours', '${area}') returning id`)).rows[0].id;
+  return [await make('henting', pickupOffset), await make('levering', deliveryOffset)];
+};
+const [laterPickup, laterDelivery] = await slotPair('3 days', '5 days');
+const orderLater = (await as(E, insertOrder(laterPickup, laterDelivery))).rows[0].id;
+await as(ADM, `update public.orders set driver_id='${D}' where id='${orderLater}'`);
+
+await expectRows('driver cannot read the profile of a customer with only a later stop', () => as(D, `select id from public.profiles where id='${E}'`), 0);
+const later = await expectOk('today_stops lists a later stop', () => as(D, `select * from public.today_stops() where id='${orderLater}'`));
+const laterRow = later?.rows[0];
+if (laterRow && laterRow.customer_name === null && laterRow.address_line === null && laterRow.phone === null
+  && laterRow.lat === null && laterRow.lng === null) ok('later stop hides name, address, phone and coordinates');
+else bad('later stop hides name, address, phone and coordinates', JSON.stringify(laterRow));
+if (laterRow?.postal_code === '0000') ok('later stop still shows postal code for planning');
+else bad('later stop still shows postal code for planning', JSON.stringify(laterRow));
+
+const [todayPickup, todayDelivery] = await slotPair('4 days', '6 days');
+const orderToday = (await as(E, insertOrder(todayPickup, todayDelivery))).rows[0].id;
+await as(ADM, `update public.orders set driver_id='${D}' where id='${orderToday}'`);
+await as(ADM, `update public.time_slots set
+  starts_at = (date_trunc('day', now() at time zone 'Europe/Oslo') + interval '12 hours') at time zone 'Europe/Oslo',
+  ends_at = (date_trunc('day', now() at time zone 'Europe/Oslo') + interval '14 hours') at time zone 'Europe/Oslo'
+  where id='${todayPickup}'`);
+await expectRows('today stop shows name and address', () => as(D, `select 1 from public.today_stops()
+  where id='${orderToday}' and customer_name='Kunde E' and address_line='Testveien 5'`), 1);
+
+await expectErr('customer cannot set own coordinates', () => as(E, `update public.profiles set lat=59.9, lng=10.7 where id='${E}'`), 'permission');
+
+// --- Admin can drive: in the pilot the founders are both admin and driver ----------------------
+await expectOk('admin can be assigned as driver', () => as(ADM, `update public.orders set driver_id='${ADM}' where id='${orderLater}'`));
+await expectRows('admin sees own stops in today_stops', () => as(ADM, `select id from public.today_stops()`), 1);
+await expectRows('driver no longer sees a stop reassigned to admin', () => as(D, `select id from public.today_stops() where id='${orderLater}'`), 0);
+await expectErr('admin still cannot assign a customer as driver', () => as(ADM, `update public.orders set driver_id='${A}' where id='${orderLater}'`), 'assignee_not_driver');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

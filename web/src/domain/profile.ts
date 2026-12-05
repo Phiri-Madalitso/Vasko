@@ -50,3 +50,17 @@ export function formatAddress(value: unknown): string | null {
   const postal = textOrNull(value, 'postal_code');
   return postal ? `${line}, ${postal}` : line;
 }
+
+export type Role = 'kunde' | 'sjafor' | 'admin';
+
+export function parseRole(value: unknown): Role {
+  if (!isRow(value)) throw new Error('Expected profile row');
+  const role = value['role'];
+  if (role === 'kunde' || role === 'sjafor' || role === 'admin') return role;
+  throw new Error('Invalid role');
+}
+
+/** In the pilot the founders are both admin and driver, so admins use the driver screens too. */
+export function canDrive(role: Role): boolean {
+  return role === 'sjafor' || role === 'admin';
+}

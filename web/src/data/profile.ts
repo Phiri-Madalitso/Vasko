@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
-import { formatAddress, parseProfile } from '../domain/profile';
-import type { Profile } from '../domain/profile';
+import { formatAddress, parseProfile, parseRole } from '../domain/profile';
+import type { Profile, Role } from '../domain/profile';
 
 /** The logged-in customer's own profile. Filters on the caller, because RLS also lets admins and drivers read others. */
 export async function getMyProfile(): Promise<Profile> {
@@ -31,4 +31,13 @@ export async function getMyAddress(): Promise<string | null> {
     .single();
   if (error) throw error;
   return formatAddress(data);
+}
+
+/** The caller's own role, to choose between the customer and driver screens. The database still decides access. */
+export async function getMyRole(): Promise<Role> {
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const { data, error } = await supabase.from('profiles').select('role').eq('id', auth.user.id).single();
+  if (error) throw error;
+  return parseRole(data);
 }

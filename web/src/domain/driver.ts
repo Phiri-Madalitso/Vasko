@@ -1,5 +1,5 @@
-// Driver-side model. Mirrors sjafor/index.html from MS-V1-SjaforSide and
-// supabase/migrations/20261129200000_driver_stops.sql. Change together.
+// Driver-side model. Mirrors supabase/migrations/20261204233000_driver_stops_today_only.sql:
+// name, address, phone and coordinates are null for stops that are not today. Change together.
 
 import { ORDER_STATUSES } from './order';
 import type { OrderStatus } from './order';
@@ -9,8 +9,8 @@ export type DriverTask = 'Henting' | 'Til renseriet' | 'Levering' | 'Ferdig';
 export type DriverStop = {
   id: string;
   status: OrderStatus;
-  customerName: string;
-  addressLine: string;
+  customerName: string | null;
+  addressLine: string | null;
   postalCode: string;
   phone: string | null;
   lat: number | null;
@@ -31,9 +31,9 @@ export const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
   bestilt: 'Marker som sett',
   sett: 'Jeg er på vei',
   pa_vei_til_henting: 'Marker som hentet',
-  hentet: 'Levert til renseriet',
-  levert_renseri: 'Hentet fra renseriet',
-  hentet_fra_renseri: 'På vei til kunde',
+  hentet: 'Marker som levert til renseriet',
+  levert_renseri: 'Marker som hentet fra renseriet',
+  hentet_fra_renseri: 'Jeg er på vei til kunden',
   pa_vei_til_kunde: 'Marker som levert',
 };
 
@@ -53,22 +53,55 @@ export function nextStatus(status: OrderStatus): OrderStatus | null {
   return !next || next === 'avbrutt' ? null : next;
 }
 
-function relevantSlot(stop: DriverStop): Date {
+/** The checklist on the stop screen: every status after "bestilt", in order. */
+export const STEP_LABEL: Partial<Record<OrderStatus, string>> = {
+  sett: 'Bestillingen er sett',
+  pa_vei_til_henting: 'På vei til henting',
+  hentet: 'Hentet',
+  levert_renseri: 'Levert til renseriet',
+  hentet_fra_renseri: 'Hentet fra renseriet',
+  pa_vei_til_kunde: 'På vei til kunden',
+  levert: 'Levert',
+};
+
+export type ChecklistStep = { status: OrderStatus; label: string; state: 'done' | 'current' | 'todo' };
+
+/** The seven driver steps with what is done, what is next and what remains. */
+export function checklist(status: OrderStatus): ChecklistStep[] {
+  const current = ORDER_STATUSES.indexOf(status);
+  return ORDER_STATUSES.flatMap((step, index) => {
+    const label = STEP_LABEL[step];
+    if (label === undefined) return [];
+    const state = index <= current ? 'done' : index === current + 1 ? 'current' : 'todo';
+    return [{ status: step, label, state }];
+  });
+}
+
+/** The time window the driver works towards next: pickup until the clothes leave the dry cleaner. */
+export function stopWindow(stop: DriverStop): { startsAt: Date; endsAt: Date } {
   const task = taskOf(stop.status);
-  return task === 'Levering' || task === 'Ferdig' ? stop.deliveryStartsAt : stop.pickupStartsAt;
+  return task === 'Levering' || task === 'Ferdig'
+    ? { startsAt: stop.deliveryStartsAt, endsAt: stop.deliveryEndsAt }
+    : { startsAt: stop.pickupStartsAt, endsAt: stop.pickupEndsAt };
 }
 
-export function isToday(stop: DriverStop): boolean {
-  return relevantSlot(stop).toDateString() === new Date().toDateString();
+const osloDay = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Oslo' });
+
+/**
+ * Same rule as today_stops() and profiles_select_driver in the database: a stop is today when its
+ * pickup or delivery starts today in Oslo. Only then does the database send name, address and phone.
+ */
+export function isToday(stop: DriverStop, now: Date = new Date()): boolean {
+  const today = osloDay.format(now);
+  return osloDay.format(stop.pickupStartsAt) === today || osloDay.format(stop.deliveryStartsAt) === today;
 }
 
-/** True if the stop belongs to a future date (not today, not in-progress). */
-export function isLater(stop: DriverStop): boolean {
-  const start = relevantSlot(stop);
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  return start >= tomorrow;
+/** Today's stops by the time of the next task, and the later ones (already sorted by pickup). */
+export function splitStops(stops: DriverStop[], now: Date = new Date()): { today: DriverStop[]; later: DriverStop[] } {
+  const today = stops
+    .filter((s) => isToday(s, now))
+    .sort((a, b) => stopWindow(a).startsAt.getTime() - stopWindow(b).startsAt.getTime());
+  return { today, later: stops.filter((s) => !isToday(s, now)) };
 }
 
 // --- Parsers (validate rows at the Supabase boundary) ---
@@ -116,8 +149,8 @@ export function parseDriverStop(value: unknown): DriverStop {
   return {
     id: str(value, 'id'),
     status,
-    customerName: str(value, 'customer_name'),
-    addressLine: str(value, 'address_line'),
+    customerName: strOrNull(value, 'customer_name'),
+    addressLine: strOrNull(value, 'address_line'),
     postalCode: str(value, 'postal_code'),
     phone: strOrNull(value, 'phone'),
     lat: numOrNull(value, 'lat'),
