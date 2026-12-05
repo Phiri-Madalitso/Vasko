@@ -92,6 +92,9 @@ await expectErr('kunde cannot create areas', () => as(A, `insert into public.are
 await expectOk('kunde can correct own phone', () => as(B, `update public.profiles set phone = '+47 11111111' where id = '${B}'`));
 await expectErr('kunde cannot change own role', () => as(B, `update public.profiles set role = 'admin' where id = '${B}'`), 'permission');
 await expectRows('kunde cannot change someone else', () => as(B, `update public.profiles set phone = '+47 22222222' where id = '${A}' returning id`), 0);
+// The postal code decides the area (my_area), and with it which slots a customer may book.
+await expectErr('kunde cannot change own postal code', () => as(B, `update public.profiles set postal_code = '9999' where id = '${B}'`), 'permission');
+await expectOk('kunde can still correct own address', () => as(B, `update public.profiles set address_line = 'Testveien 2B' where id = '${B}'`));
 await expectRows('kunde cannot read settings', () => as(A, `select * from public.app_settings`), 0);
 
 // --- Time slots ------------------------------------------------------------------------
