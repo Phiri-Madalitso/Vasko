@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # Cloudflare Pages deploys main on its own, so CI and gitleaks must still run there (ADR 0004).
+  push:
+    branches: [main]
   workflow_call:
 
 permissions:

@@ -26,7 +26,20 @@ ADR 0003 punkt 1 sier at kundedata bare behandles av leverandører i EU/EØS. Su
 | Supabase (Supabase Inc., USA), drift på AWS i Stockholm | Data lagres i EU | Navn, e-post, adresse, telefon, ordre og tidsvinduer | Database og innlogging |
 | Supabase Edge Functions, låst til Frankfurt (eu-central-1) | EU | Ordre-ID, mottaker-ID, meldingstype og push-abonnementer (persondata) | Sende pushvarsler |
 | Nettleserens push-tjeneste (Apple, Google, Mozilla, Microsoft) | USA | Ingen persondata, bare generisk status | Pushvarsler (samme unntak som APNs/FCM i ADR 0003) |
-| Hosting av `web/` | Velges i oppgave B1 | Statiske filer, besøkendes IP-adresse | Levere appen. Legges inn her før første deploy |
+| Cloudflare Pages (Cloudflare Inc., USA), globalt CDN | USA og globalt | Statiske filer og besøkendes IP-adresse. Ser ikke kundedata: de går direkte mellom nettleseren og Supabase | Levere appen (`web/`). Valgt 8. desember, se under |
+
+### Hosting av `web/` (vedtatt 2026-12-08)
+Vi valgte **Cloudflare Pages** fordi det er gratis også for kommersiell bruk, uten grense på trafikk, og sikkerhetsheaderne settes i `web/public/_headers`. Vi har bevisst valgt bort å kreve en europeisk leverandør for hosting av statiske filer i piloten, og godtar at Cloudflare ser besøkendes IP-adresser. Vurderes på nytt før lansering, sammen med resten av dette unntaket.
+
+- Bygg: rotmappe `web`, kommando `npm run build`, output `dist`. Cloudflare bygger og deployer selv ved push til `main`, og lager en forhåndsvisning for hver branch.
+- Miljøvariabler i Cloudflare: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` og `VITE_VAPID_PUBLIC_KEY`. Alle er offentlige. Aldri `service_role`.
+- Ruter som `/admin/ordre/:id` virker fordi Cloudflare Pages behandler en side uten `404.html` som en single-page-app.
+- Supabase: produksjonsadressen må stå i Authentication → URL Configuration (Site URL og Redirect URLs).
+- Endres Supabase-prosjektet, må `connect-src` i `_headers` oppdateres.
+- **Databehandleravtale:** Cloudflares DPA (med SCC) er en del av vilkårene. Last den ned og arkiver den i Drive.
+- **Forhåndsvisninger** (`<branch>.<prosjekt>.pages.dev`) er offentlige. Sett Supabase-variablene bare for Production i Cloudflare, ikke for Preview, så kode som ikke er gjennomgått ikke snakker med ekte data. Bruk aldri `https://*.pages.dev/**` i Supabase Redirect URLs, fordi det treffer alle Cloudflare-kunder.
+- Cloudflare deployer `main` uten å vente på CI. Slå derfor på branch protection på `main` (krev PR og grønne `web`, `supabase` og `gitleaks`).
+- Ikke slå på Cloudflare Web Analytics eller Zaraz. Det er nye leverandører og tredjepartsskript.
 
 **Vilkår for unntaket. Alle må være oppfylt før ekte kundedata legges inn:**
 1. **Databehandleravtale:** Supabase sin DPA gjelder når vilkårene aksepteres. Last den ned og arkiver den i Drive.
