@@ -52,5 +52,5 @@ Rollene er `Kunde`, `Sjafor`, `Vaskeripartner` og `Admin`. Hver controller og ac
 - **Dataminimering:** vi samler bare det som trengs for henting, vask, levering og betaling.
 - **Sletting:** dørkoden slettes når kunden ber om det eller ved avslutning. Kontoen slettes eller anonymiseres på forespørsel, og etter 24 måneder uten aktivitet. Regnskapsdata beholdes i 5 år etter bokføringsloven, uten dørkode og adresse.
 - **Innsyn og eksport** av egne data skal være mulig fra appen.
-- **Kundedata forlater ikke EU/EØS.** Nye underleverandører som ser persondata krever en ADR først (ADR 0003).
+- **Kundedata lagres og behandles i EU/EØS.** Nye underleverandører som ser persondata krever en ADR først (ADR 0003). Unntak i piloten står i ADR 0004: Supabase (amerikansk selskap, data lagret i Stockholm, overføring under SCC) og Cloudflare Pages (leverer `web/` og ser besøkendes IP-adresser, men ikke kundedata).
 - Produksjonsdata kopieres aldri til en utviklermaskin. Testdata er syntetisk.
