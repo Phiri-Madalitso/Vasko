@@ -1,6 +1,6 @@
 # 0003 Kun europeiske leverandører for kundedata
 
-**Status:** Vedtatt (2026-11-07). Unntak for piloten i ADR 0004: Supabase og Cloudflare Pages (2026-12-08).
+**Status:** Vedtatt (2026-11-07). Unntak for piloten i ADR 0004: Supabase (2026-11-29) og Cloudflare Pages (2026-12-08).
 
 ## Kontekst
 Vi behandler adresser, dørkoder, fraværsvinduer og betalinger. Kundene må kunne stole på at dataene ikke havner hos leverandører utenfor EU/EØS. Det reduserer også GDPR-risikoen ved overføring til tredjeland.

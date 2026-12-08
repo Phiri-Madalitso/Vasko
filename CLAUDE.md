@@ -16,7 +16,7 @@ Eksklusiv vaske- og rensetjeneste: «Oda for klesvask». Kunden bestiller i appe
 ## Ufravikelige regler
 1. **Sikkerhet først.** Dørkoder og adresser er like sensitive som husnøkler. Følg `docs/sikkerhet.md`. Er du i tvil, spør.
 2. **Ingen hemmeligheter i kode eller Git.** Rør aldri `.env` (hooken blokkerer det). Nye variabelnavn legges i `.env.example`.
-3. **Ingen ny leverandør eller pakke som ser persondata uten en ADR** (ADR 0003). Kundedata lagres i EU/EØS. Godkjente unntak står i ADR 0004: Supabase (USA-selskap, data i Stockholm) og Cloudflare Pages (hosting av `web/`, ser bare IP-adresser).
+3. **Ingen ny leverandør eller pakke som ser persondata uten en ADR** (ADR 0003). Kundedata lagres og behandles i EU/EØS. Unntak i piloten står i ADR 0004: Supabase (USA-selskap, data lagret i Stockholm, overføring under SCC) og Cloudflare Pages (leverer `web/`, ser IP-adresser og forespørsler, men ikke kundedata).
 4. **Stacken er bestemt** (ADR 0002, og ADR 0004 for piloten). Ikke foreslå alternativer uten at brukeren ber om det.
 5. **Ikke bygg mer enn det som er bedt om.** Piloten har 50 kunder, så velg det enkleste som føles eksklusivt.
 6. **Kode på engelsk, all tekst brukeren ser på norsk bokmål.**
@@ -40,6 +40,6 @@ Eksklusiv vaske- og rensetjeneste: «Oda for klesvask». Kunden bestiller i appe
 - **PreToolUse** `beskytt-hemmeligheter.mjs`: blokkerer `.env`-filer og innhold som ligner nøkler.
 - **PostToolUse** `sjekk-etter-endring.mjs`: `dotnet format` på endrede `server/`-filer, `tsc` og ESLint på `app/`, og `tsc` og oxlint på `web/`.
 - **Stop** `kjor-tester.mjs`: `dotnet test`, Jest, Vitest og RLS-testene for områdene som er endret. Feilende tester må rettes før du er ferdig.
-- **CI** (`.github/workflows/ci.yml`): bygg, format, lint, tester, Docker og gitleaks på hver PR. Deploy kun fra `main`.
+- **CI** (`.github/workflows/ci.yml`): bygg, format, lint, tester, Docker og gitleaks på hver PR og på `main`. Produksjon deployes kun fra `main`. Cloudflare lager offentlige forhåndsvisninger per branch, uten Supabase-variabler (ADR 0004).
 
 Blokkerer en hook noe, er det med vilje. Ikke prøv å gå rundt den. Fiks årsaken eller spør brukeren.
