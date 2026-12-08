@@ -16,7 +16,7 @@ Eksklusiv vaske- og rensetjeneste: «Oda for klesvask». Kunden bestiller i appe
 ## Ufravikelige regler
 1. **Sikkerhet først.** Dørkoder og adresser er like sensitive som husnøkler. Følg `docs/sikkerhet.md`. Er du i tvil, spør.
 2. **Ingen hemmeligheter i kode eller Git.** Rør aldri `.env` (hooken blokkerer det). Nye variabelnavn legges i `.env.example`.
-3. **Ingen ny leverandør eller pakke som ser persondata uten en ADR** (ADR 0003). Kundedata forlater ikke EU/EØS.
+3. **Ingen ny leverandør eller pakke som ser persondata uten en ADR** (ADR 0003). Kundedata lagres i EU/EØS. Godkjente unntak står i ADR 0004: Supabase (USA-selskap, data i Stockholm) og Cloudflare Pages (hosting av `web/`, ser bare IP-adresser).
 4. **Stacken er bestemt** (ADR 0002, og ADR 0004 for piloten). Ikke foreslå alternativer uten at brukeren ber om det.
 5. **Ikke bygg mer enn det som er bedt om.** Piloten har 50 kunder, så velg det enkleste som føles eksklusivt.
 6. **Kode på engelsk, all tekst brukeren ser på norsk bokmål.**
